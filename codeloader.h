@@ -53,8 +53,10 @@ public:
     Q_INVOKABLE bool lispUploadFromPath(QString path, bool reduceLisp);
     bool lispStream(VByteArray vb, qint8 mode);
     Q_INVOKABLE bool lispStreamString(QString str, qint8 mode);
+#ifndef BUILD_CLI
     QString lispRead(QWidget *parent, QString &lispPath);
     Q_INVOKABLE QVariantMap lispReadWithPath();
+#endif
 
     Q_INVOKABLE bool qmlErase(int size);
     QByteArray qmlCompress(QString script);
@@ -67,6 +69,15 @@ public:
     bool installVescPackage(VescPackage pkg);
     Q_INVOKABLE bool installVescPackage(QByteArray data);
     Q_INVOKABLE bool installVescPackageFromPath(QString path);
+    Q_INVOKABLE bool installVescPackageChecked(VescPackage pkg, bool forceInstall = false);
+    Q_INVOKABLE bool uninstallVescPackage();
+    Q_INVOKABLE bool installVescPackageFromArchive(QString name, bool forceInstall = false);
+    Q_INVOKABLE int cliUninstallPackage();
+    Q_INVOKABLE int cliInstallPackageFromPath(QString path, bool forceInstall);
+    Q_INVOKABLE int cliInstallPackageFromArchive(QString name, bool forceInstall);
+    Q_INVOKABLE static bool findPackageByName(const QVariantList &archive, const QString &name,
+                                              VescPackage *pkgOut = nullptr);
+    Q_INVOKABLE static int runFindPackageByNameTests(const QStringList &tests);
 
     Q_INVOKABLE static bool loadPackageArchiveResource();
     Q_INVOKABLE QVariantList reloadPackageArchive();

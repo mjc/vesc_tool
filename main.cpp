@@ -17,6 +17,7 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
     */
 
+#ifndef BUILD_CLI
 #include "mainwindow.h"
 #include "boardsetupwindow.h"
 #include "mobile/qmlui.h"
@@ -24,15 +25,21 @@
 #include "mobile/vesc3ditem.h"
 #include "mobile/logwriter.h"
 #include "mobile/logreader.h"
+#endif
 #include "tcpserversimple.h"
+#ifndef BUILD_CLI
 #include "pages/pagemotorcomparison.h"
+#endif
 #include "codeloader.h"
 #include "configparam.h"
 #include "utility.h"
 #include "heatshrink/heatshrinkif.h"
+#ifndef BUILD_CLI
 #include "minimp3/qminimp3.h"
 #include "virtualvesc.h"
+#endif
 
+#ifndef BUILD_CLI
 #include <QApplication>
 #include <QStyleFactory>
 #include <QStyleHints>
@@ -40,8 +47,15 @@
 #include <QFontDatabase>
 #include <QPixmapCache>
 #include <QQuickWindow>
+#endif
+#include <QCoreApplication>
+#include <QSettings>
+#include <QSize>
+#include <QTimer>
 
+#ifndef BUILD_CLI
 #include "tcphub.h"
+#endif
 
 #ifndef HAS_BLUETOOTH
 #include "bleuartdummy.h"
@@ -62,6 +76,7 @@
 
 #ifndef USE_MOBILE
 
+#ifndef BUILD_CLI
 #include <QProxyStyle>
 #include <QCursor>
 #include <QHeaderView>
@@ -248,6 +263,7 @@ public:
         painter->restore();
     }
 };
+#endif // BUILD_CLI
 
 static void showHelp()
 {
@@ -292,6 +308,13 @@ static void showHelp()
     qDebug() << "--bridgeAppData : Send app data (such as data from send-data in LispBM) to stdout.";
     qDebug() << "--offscreen : Use offscreen QPA so that X is not required for the CLI-mode.";
     qDebug() << "--downloadPackageArchive : Download package archive to application data directory.";
+    qDebug() << "--installPackage [path] : Connect and install VESC package from file.";
+    qDebug() << "--installPackageByName [name] : Connect and install VESC package from archive by name.";
+    qDebug() << "--uninstallPackage : Connect and uninstall the current VESC package.";
+    qDebug() << "--forcePackageInstall : Skip QML compatibility check and install anyway.";
+    qDebug() << "--testFindPackageByName [name:expectFound] : Test findPackageByName against the package archive.";
+    qDebug() << "--testFindPackageByName [mock:name1:...:lookup:expectFound] : Test findPackageByName with mock data.";
+    qDebug() << "--testFindPackageByName [compat:rxHw:expectFound] : Test QML isCompatible in the CLI (offscreen Quick).";
 }
 
 #ifdef Q_OS_LINUX
@@ -316,6 +339,7 @@ void myMessageOutput(QtMsgType type, const QMessageLogContext &context, const QS
     }
 }
 
+#ifndef BUILD_CLI
 static void addFonts() {
     QFontDatabase::addApplicationFont("://res/fonts/DejaVuSans.ttf");
     QFontDatabase::addApplicationFont("://res/fonts/DejaVuSans-Bold.ttf");
@@ -337,6 +361,7 @@ static void addFonts() {
 
     qApp->setFont(QFont("Roboto", 12));
 }
+#endif // BUILD_CLI
 
 // Older Qt5 versions read the settings file as Latin-1, so running them next to this version
 // re-encodes non-ASCII strings as UTF-8 again on every sync, doubling their size each time.
@@ -385,12 +410,19 @@ static void repairSettings(QSettings &set)
 
 int main(int argc, char *argv[])
 {
+#ifdef BUILD_CLI
+    if (!qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) {
+        qputenv("QT_QPA_PLATFORM", "offscreen");
+    }
+#endif
+
     // Settings
     QCoreApplication::setOrganizationName("VESC");
     QCoreApplication::setOrganizationDomain("vesc-project.com");
     QCoreApplication::setApplicationName("VESC Tool");
     QSettings set;
     repairSettings(set);
+#ifndef BUILD_CLI
     bool isDark = set.value("darkMode", true).toBool();
     Utility::setDarkMode(isDark);
     QPixmapCache::setCacheLimit(256000);
@@ -517,10 +549,13 @@ int main(int argc, char *argv[])
         Utility::setAppQColor("warningEdge", QColor(205,135,20,64));
         Utility::setAppQColor("stop", QColor(208,58,58));
     }
+#endif // BUILD_CLI
 
     // DPI settings
     // TODO: http://www.qcustomplot.com/index.php/support/forum/1344
 
+#ifndef BUILD_CLI
+    QCoreApplication::setAttribute(Qt::AA_UseHighDpiPixmaps);
 #ifdef HAS_BLUETOOTH
     qmlRegisterType<BleUart>("Vedder.vesc.bleuart", 1, 0, "BleUart");
 #else
@@ -542,6 +577,7 @@ int main(int argc, char *argv[])
 #ifdef Q_OS_LINUX
     qmlRegisterType<SystemCommandExecutor>("Vedder.vesc.syscmd", 1, 0, "SysCmd");
 #endif
+#endif // BUILD_CLI
 
     // QtQuick.Dialogs 1.x is provided by the Qt 5 compatibility shim in res/qml_compat. Without
     // the module version registered here, every import of it makes the engine retry the type
@@ -555,14 +591,18 @@ int main(int argc, char *argv[])
     qRegisterMetaType<FW_RX_PARAMS>();
     qRegisterMetaType<PSW_STATUS>();
     qRegisterMetaType<IO_BOARD_VALUES>();
+#ifndef BUILD_CLI
     qRegisterMetaType<MotorData>();
+#endif
     qRegisterMetaType<ENCODER_DETECT_RES>();
     qRegisterMetaType<FILE_LIST_ENTRY>();
     qRegisterMetaType<VescPackage>();
     qRegisterMetaType<TCP_HUB_DEVICE>();
     qRegisterMetaType<ConfigParam>();
     qRegisterMetaType<GNSS_DATA>();
+#ifndef BUILD_CLI
     qRegisterMetaType<MiniMp3Dec>();
+#endif
 
 #ifdef USE_MOBILE
     QCoreApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
@@ -618,6 +658,11 @@ int main(int argc, char *argv[])
     bool bridgeAppData = false;
     bool offscreen = false;
     bool downloadPackageArchive = false;
+    QString installPackagePath = "";
+    QString installPackageByName = "";
+    bool uninstallPackage = false;
+    bool forcePackageInstall = false;
+    QStringList findPackageByNameTests;
 
     // Arguments can be hard-coded in a build like this:
 //    qmlWindowSize = QSize(400, 800);
@@ -1028,6 +1073,52 @@ int main(int argc, char *argv[])
             found = true;
         }
 
+        if (str == "--installPackage") {
+            if ((i + 1) < args.size()) {
+                i++;
+                installPackagePath = args.at(i);
+                found = true;
+            } else {
+                i++;
+                qCritical() << "No path specified";
+                return 1;
+            }
+        }
+
+        if (str == "--installPackageByName") {
+            if ((i + 1) < args.size()) {
+                i++;
+                installPackageByName = args.at(i);
+                found = true;
+            } else {
+                i++;
+                qCritical() << "No package name specified";
+                return 1;
+            }
+        }
+
+        if (str == "--uninstallPackage") {
+            uninstallPackage = true;
+            found = true;
+        }
+
+        if (str == "--forcePackageInstall") {
+            forcePackageInstall = true;
+            found = true;
+        }
+
+        if (str == "--testFindPackageByName") {
+            if ((i + 1) < args.size()) {
+                i++;
+                findPackageByNameTests.append(args.at(i));
+                found = true;
+            } else {
+                i++;
+                qCritical() << "No test specified";
+                return 1;
+            }
+        }
+
         if (!found) {
             if (dash) {
                 qCritical() << "At least one of the flags is invalid:" << str;
@@ -1329,10 +1420,12 @@ int main(int argc, char *argv[])
 #else
     VescInterface *vesc = nullptr;
     TcpHub *tcpHub = nullptr;
+#ifndef BUILD_CLI
     MainWindow *w = nullptr;
     BoardSetupWindow *bw = nullptr;
     QmlUi *qmlUi = nullptr;
     QString qmlStr;
+#endif
 
     bool serialAutoconnect = vescPort.isEmpty();
 
@@ -1340,6 +1433,7 @@ int main(int argc, char *argv[])
     connTimer.setInterval(1000);
     QObject::connect(&connTimer, &QTimer::timeout, [&]() {
         if (!vesc->isPortConnected()) {
+#ifndef BUILD_CLI
             if (qmlUi != nullptr) {
                 qmlUi->clearQmlCache();
 
@@ -1347,6 +1441,7 @@ int main(int argc, char *argv[])
                     qmlUi->emitReloadCustomGui("qrc:/res/qml/DynamicLoader.qml");
                 });
             }
+#endif
 
             bool ok = false;
             if (serialAutoconnect) {
@@ -1373,7 +1468,9 @@ int main(int argc, char *argv[])
 
     if (isMcConf || isAppConf || isCustomConf || !lispPath.isEmpty() ||
             eraseLisp || !firmwarePath.isEmpty() || uploadBootloaderBuiltin ||
-            queryDeviceFwParams || !fileForSdIn.isEmpty() || bridgeAppData) {
+            queryDeviceFwParams || !fileForSdIn.isEmpty() || bridgeAppData ||
+            !installPackagePath.isEmpty() || !installPackageByName.isEmpty() ||
+            uninstallPackage) {
         if (offscreen) {
             qputenv("QT_QPA_PLATFORM", "offscreen");
         }
@@ -1766,6 +1863,18 @@ int main(int argc, char *argv[])
                         exitCode = -21;
                     }
                 }
+
+                if (uninstallPackage) {
+                    exitCode = loader.cliUninstallPackage();
+                }
+
+                if (!installPackagePath.isEmpty()) {
+                    exitCode = loader.cliInstallPackageFromPath(installPackagePath, forcePackageInstall);
+                }
+
+                if (!installPackageByName.isEmpty()) {
+                    exitCode = loader.cliInstallPackageFromArchive(installPackageByName, forcePackageInstall);
+                }
             } else {
                 qWarning() << "Could not connect";
                 exitCode = -1;
@@ -1774,6 +1883,12 @@ int main(int argc, char *argv[])
             if (!bridgeAppData) {
                 qApp->exit(exitCode);
             }
+        });
+    } else if (!findPackageByNameTests.isEmpty()) {
+        app = new QCoreApplication(argc, argv);
+
+        QTimer::singleShot(10, [&findPackageByNameTests]() {
+            qApp->exit(CodeLoader::runFindPackageByNameTests(findPackageByNameTests));
         });
     } else if (!pkgDesc.isEmpty()) {
         app = new QCoreApplication(argc, argv);
@@ -1872,6 +1987,12 @@ int main(int argc, char *argv[])
         }
     } else if (downloadPackageArchive) {
         return 0;
+#ifdef BUILD_CLI
+    } else {
+        showHelp();
+        return 1;
+    }
+#else
     } else {
         QApplication *a = new QApplication(argc, argv);
         app = a;
@@ -2072,6 +2193,7 @@ int main(int argc, char *argv[])
             w->show();
         }
     }
+#endif // BUILD_CLI
 #endif
 #ifdef Q_OS_IOS
     SetIosParams();
@@ -2090,6 +2212,7 @@ int main(int argc, char *argv[])
         delete tcpHub;
     }
 
+#ifndef BUILD_CLI
     if (w) {
         delete w;
     }
@@ -2097,6 +2220,7 @@ int main(int argc, char *argv[])
     if (qmlUi) {
         delete qmlUi;
     }
+#endif
 #endif
 
     delete app;

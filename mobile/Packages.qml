@@ -269,20 +269,17 @@ Item {
                     repeat: false
                     running: false
                     onTriggered: {
-                        var resLisp = mLoader.lispErase(16)
-                        var resQml = mLoader.qmlErase(16)
-                        Utility.sleepWithEventLoop(500)
-
-                        if (resLisp || resQml) {
-                            VescIf.reloadFirmware()
-                        }
-
+                        var ok = mLoader.uninstallVescPackage()
                         enableDialog()
 
-                        if (resLisp && resQml) {
+                        if (ok) {
                             VescIf.emitMessageDialog("Uninstall Package",
                                                      "Uninstallation Done!",
                                                      true, false)
+                        } else {
+                            VescIf.emitMessageDialog("Uninstall Package",
+                                                     "Uninstallation failed",
+                                                     false, false)
                         }
                     }
                 }

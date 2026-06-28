@@ -32,6 +32,8 @@
 #include <QSaveFile>
 #include <QScopeGuard>
 #include <QDirIterator>
+#include <QResource>
+#include <QStandardPaths>
 #include <cmath>
 #include "lzokay/lzokay.hpp"
 #include "vescinterface.h"

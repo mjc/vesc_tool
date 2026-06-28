@@ -20,21 +20,28 @@
 #include "codeloader.h"
 #include "ctolisp.h"
 #include "lispBM/lispBM/include/lbm_bc_format.h"
-#include "qqmlcontext.h"
 #include "utility.h"
+#include <QDir>
+#include <QDirIterator>
+#include <QFile>
+#include <QFileInfo>
+#include <QResource>
+#include <QStandardPaths>
 #include <QEventLoop>
-#include <QFileDialog>
-#include <QMessageBox>
 #include <QNetworkAccessManager>
 #include <QUrl>
 #include <QNetworkRequest>
 #include <QNetworkReply>
-#include <QEventLoop>
 #include <QQmlEngine>
 #include <QQmlComponent>
 #include <QQuickItem>
 #include <QScopeGuard>
 #include <QSaveFile>
+#ifndef BUILD_CLI
+#include "qqmlcontext.h"
+#include <QFileDialog>
+#include <QMessageBox>
+#endif
 
 CodeLoader::CodeLoader(QObject *parent) : QObject(parent)
 {
@@ -654,6 +661,7 @@ bool CodeLoader::lispStreamString(QString str, qint8 mode)
     return lispStream(expanded.lisp.toUtf8(), mode);
 }
 
+#ifndef BUILD_CLI
 QString CodeLoader::lispRead(QWidget *parent, QString &lispPath)
 {
     if (!mVesc->isPortConnected()) {
@@ -793,7 +801,9 @@ QString CodeLoader::lispRead(QWidget *parent, QString &lispPath)
 
     return "";
 }
+#endif
 
+#ifndef BUILD_CLI
 QVariantMap CodeLoader::lispReadWithPath()
 {
     QVariantMap res;
@@ -803,6 +813,7 @@ QVariantMap CodeLoader::lispReadWithPath()
     res.insert("code", code);
     return res;
 }
+#endif
 
 bool CodeLoader::qmlErase(int size)
 {
@@ -1252,6 +1263,242 @@ static const QList<QPair<QString, QString>> lispDocs = {
     {"express_wifi.md", "https://raw.githubusercontent.com/vedderb/vesc_express/main/main/wifi/README.md"},
     {"express_ble.md", "https://raw.githubusercontent.com/vedderb/vesc_express/main/main/ble/README.md"},
 };
+bool CodeLoader::installVescPackageChecked(VescPackage pkg, bool forceInstall)
+{
+    if (!pkg.loadOk) {
+        if (mVesc) {
+            mVesc->emitMessageDialog(tr("Install Package"), tr("Package is not valid."), false);
+        }
+        return false;
+    }
+
+    if (!forceInstall && !shouldShowPackage(pkg)) {
+        if (mVesc) {
+            mVesc->emitMessageDialog(tr("Install Package"),
+                                     tr("Package is not compatible with the connected device."),
+                                     false);
+        }
+        return false;
+    }
+
+    return installVescPackage(pkg);
+}
+
+bool CodeLoader::uninstallVescPackage()
+{
+    if (!mVesc) {
+        return false;
+    }
+
+    if (!mVesc->isPortConnected()) {
+        mVesc->emitMessageDialog(tr("Uninstall Package"), tr("Not Connected"), false);
+        return false;
+    }
+
+    bool resLisp = lispErase(16);
+    bool resQml = qmlErase(16);
+
+    Utility::sleepWithEventLoop(500);
+    mVesc->reloadFirmware();
+
+    return resLisp && resQml;
+}
+
+bool CodeLoader::findPackageByName(const QVariantList &archive, const QString &name,
+                                   VescPackage *pkgOut)
+{
+    foreach (auto p, archive) {
+        auto pkg = p.value<VescPackage>();
+
+        if (pkg.name.compare(name, Qt::CaseInsensitive) == 0) {
+            if (pkgOut != nullptr) {
+                *pkgOut = pkg;
+            }
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool CodeLoader::installVescPackageFromArchive(QString name, bool forceInstall)
+{
+    if (!mVesc) {
+        return false;
+    }
+
+    if (!mVesc->isPortConnected()) {
+        mVesc->emitMessageDialog(tr("Install Package"), tr("Not Connected"), false);
+        return false;
+    }
+
+    if (!loadPackageArchiveResource()) {
+        mVesc->emitMessageDialog(tr("Install Package"),
+                                 tr("Package archive not found. Download it first."),
+                                 false);
+        return false;
+    }
+
+    VescPackage pkg;
+    if (!findPackageByName(reloadPackageArchive(), name, &pkg)) {
+        mVesc->emitMessageDialog(tr("Install Package"),
+                                 tr("Could not find package in archive."),
+                                 false);
+        return false;
+    }
+
+    if (pkg.isLibrary) {
+        mVesc->emitMessageDialog(tr("Install Package"),
+                                 tr("Libraries cannot be installed."),
+                                 false);
+        return false;
+    }
+
+    return installVescPackageChecked(pkg, forceInstall);
+}
+
+int CodeLoader::cliUninstallPackage()
+{
+    if (uninstallVescPackage()) {
+        qDebug() << "Package uninstall OK!";
+        return 0;
+    }
+
+    qWarning() << "Package uninstall failed.";
+    return -60;
+}
+
+int CodeLoader::cliInstallPackageFromPath(QString path, bool forceInstall)
+{
+    auto pkg = unpackVescPackageFromPath(path);
+
+    if (!pkg.loadOk) {
+        qWarning() << "Invalid package file.";
+        return -61;
+    }
+
+    if (!forceInstall && !shouldShowPackage(pkg)) {
+        qWarning() << "Package is not compatible with the connected device."
+                   << "Use --forcePackageInstall to install anyway.";
+        return -62;
+    }
+
+    if (installVescPackage(pkg)) {
+        qDebug() << "Package install OK!";
+        return 0;
+    }
+
+    qWarning() << "Package install failed.";
+    return -63;
+}
+
+int CodeLoader::cliInstallPackageFromArchive(QString name, bool forceInstall)
+{
+    if (installVescPackageFromArchive(name, forceInstall)) {
+        qDebug() << "Package install OK!";
+        return 0;
+    }
+
+    qWarning() << "Package install failed.";
+    return -64;
+}
+
+int CodeLoader::runFindPackageByNameTests(const QStringList &tests)
+{
+    bool needsArchive = false;
+
+    foreach (auto str, tests) {
+        auto args = str.split(":");
+        if (!args.isEmpty() && args.at(0) != "mock" && args.at(0) != "compat") {
+            needsArchive = true;
+            break;
+        }
+    }
+
+    QVariantList archive;
+    if (needsArchive) {
+        CodeLoader loader;
+
+        if (!CodeLoader::loadPackageArchiveResource()) {
+            qWarning() << "Package archive not found. Download it first with --downloadPackageArchive.";
+            return 1;
+        }
+
+        archive = loader.reloadPackageArchive();
+    }
+
+    qDebug() << "== Running findPackageByName tests ==";
+
+    foreach (auto str, tests) {
+        auto args = str.split(":");
+        bool expectFound = false;
+        bool found = false;
+        VescPackage pkg;
+
+        if (args.size() >= 3 && args.at(0) == "compat") {
+            QString rxHw = args.at(1);
+            expectFound = args.at(2).toInt() != 0;
+
+            VescPackage mockPkg;
+            mockPkg.name = "compat-test";
+            mockPkg.loadOk = true;
+            mockPkg.pkgDescQml =
+                    "import QtQuick 2.15\n"
+                    "Item {\n"
+                    "    function isCompatible(rxp) { return rxp.hw === \"VESC\"; }\n"
+                    "}\n";
+
+            FW_RX_PARAMS rxp;
+            rxp.hw = rxHw;
+
+            bool runOk = false;
+            found = CodeLoader::shouldShowPackageFromRxp(mockPkg, rxp, &runOk);
+            pkg = mockPkg;
+
+            if (!runOk) {
+                qWarning() << "QML isCompatible did not run for" << str;
+                return 1;
+            }
+        } else if (args.size() >= 2 && args.at(0) == "mock") {
+            if (args.size() < 4) {
+                qWarning() << "Invalid mock package test" << str;
+                return 1;
+            }
+
+            QString lookup = args.at(args.size() - 2);
+            expectFound = args.at(args.size() - 1).toInt() != 0;
+
+            QVariantList mockArchive;
+            for (int i = 1;i < (args.size() - 2);i++) {
+                VescPackage mockPkg;
+                mockPkg.name = args.at(i);
+                mockPkg.loadOk = true;
+                mockArchive.append(QVariant::fromValue(mockPkg));
+            }
+
+            found = CodeLoader::findPackageByName(mockArchive, lookup, &pkg);
+        } else if (args.size() >= 2) {
+            expectFound = args.at(1).toInt() != 0;
+            found = CodeLoader::findPackageByName(archive, args.at(0), &pkg);
+        } else {
+            qWarning() << "Invalid package test" << str;
+            return 1;
+        }
+
+        if (found != expectFound) {
+            qWarning() << "Test failed:" << str << "=> found:" << found
+                       << "expected:" << expectFound;
+            return 1;
+        }
+
+        qDebug() << str << "=> found:" << found;
+        if (found && args.at(0) != "compat") {
+            qDebug() << "  name:" << pkg.name << "isLibrary:" << pkg.isLibrary;
+        }
+    }
+
+    return 0;
+}
 
 bool CodeLoader::loadPackageArchiveResource()
 {

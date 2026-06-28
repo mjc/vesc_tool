@@ -58,6 +58,11 @@ QMAKE_CXXFLAGS += -Wno-deprecated
 # Build mobile GUI
 #CONFIG += build_mobile
 
+# Build headless CLI binary (no Qt Widgets/Quick)
+#CONFIG += build_cli
+
+# Exclude built-in firmwares
+CONFIG += exclude_fw
 ios: {
     CONFIG    += build_mobile
     DEFINES   += QT_NO_PRINTER
@@ -71,17 +76,24 @@ ios: {
 #DEFINES += HAS_CANBUS
 
 # Positioning
-#!win32: {
-    DEFINES += HAS_POS
-    DEFINES += HAS_BLUETOOTH
-#}
+!win32: {
+    !build_cli {
+        DEFINES += HAS_POS
+        DEFINES += HAS_BLUETOOTH
+    }
+}
 
 !ios: {
-    QT      += printsupport
-!android: {
-    # Serial port available
-    DEFINES += HAS_SERIALPORT
-}
+    !build_cli {
+        QT += printsupport
+    }
+    !android: {
+        # Serial port available
+        DEFINES += HAS_SERIALPORT
+        !build_cli {
+            DEFINES += HAS_GAMEPAD
+        }
+    }
 }
 
 win32: {
@@ -94,7 +106,9 @@ win32: {
 # https://stackoverflow.com/questions/61444320/what-are-the-configure-options-for-qt-that-enable-dead-keys-usage
 unix: {
 !ios: {
-    QTPLUGIN += composeplatforminputcontextplugin
+    !build_cli {
+        QTPLUGIN += composeplatforminputcontextplugin
+    }
 }
 }
 
@@ -191,6 +205,9 @@ build_mobile {
     DEFINES += USE_MOBILE
 }
 
+build_cli {
+    include(cli/cli.pri)
+} else {
 SOURCES += main.cpp\
     bleuartdummy.cpp \
     codeloader.cpp \
@@ -321,6 +338,7 @@ build_original {
     RESOURCES += res_neutral.qrc
     DEFINES += VER_NEUTRAL
 }
+} # build_cli else
 
 DISTFILES += \
     android/AndroidManifest.xml \

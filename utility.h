@@ -24,10 +24,12 @@
 #include <QMetaEnum>
 #include <cstdint>
 #include <functional>
+#ifndef BUILD_CLI
 #include <QQuickWindow>
 #include <QtGui/qpa/qplatformwindow.h>
-#include "vescinterface.h"
 #include "widgets/qcustomplot.h"
+#endif
+#include "vescinterface.h"
 #include "datatypes.h"
 
 #define FE_WGS84        (1.0/298.257223563) // earth flattening (WGS84)
@@ -54,7 +56,9 @@ public:
 
     static double map(double x, double in_min, double in_max, double out_min, double out_max);
     static float throttle_curve(float val, float curve_acc, float curve_brake, int mode);
+#ifndef BUILD_CLI
     static bool autoconnectBlockingWithProgress(VescInterface *vesc, QWidget *parent = nullptr);
+#endif
     static inline double absMax(double a, double b)
     {
         float res;
@@ -139,13 +143,20 @@ public:
     static bool configLoadCompatible(VescInterface *vesc, QString &uuidRx);
 
     Q_INVOKABLE static QVector<int> scanCanVescOnly(VescInterface *vesc);
+#ifndef BUILD_CLI
     Q_INVOKABLE static void setAppQColor(QString colorName, QColor color);
     Q_INVOKABLE static QColor getAppQColor(QString colorName);
     Q_INVOKABLE static QString getAppHexColor(QString colorName);
+#endif
     Q_INVOKABLE static void setDarkMode(bool isDark);
     Q_INVOKABLE static bool isDarkMode();
     Q_INVOKABLE static QString getThemePath();
     static void sharpenQmlImages(QQmlEngine *engine);
+#ifdef BUILD_CLI
+    Q_INVOKABLE static QString getAppHexColor(QString colorName);
+#endif
+#ifndef BUILD_CLI
+    Q_INVOKABLE static QVariantMap getSafeAreaMargins(QQuickWindow *window);
 
     static void setPlotColors(QCustomPlot* plot);
     static QString plotCsv(QCustomPlot *plot);
@@ -164,6 +175,7 @@ public:
     static void setToolDescription(VTextBrowser *edit, const QString &name);
     static void plotSavePdf(QCustomPlot* plot, int width = 1280, int height = 720, QString title = "");
     static void plotSavePng(QCustomPlot* plot, int width = 1280, int height = 720, QString title = "");
+#endif
 
     template<typename QEnum>
     static QString QEnumToQString (const QEnum value) {
@@ -182,8 +194,10 @@ public:
 
     static QString waitForLine(QTcpSocket *socket, int timeoutMs);
 
+#ifndef BUILD_CLI
     static QPixmap getIcon(QString path);
     static QPixmap getChangedDot();
+#endif
 
     Q_INVOKABLE static bool downloadUrlEventloop(QString path, QString dest);
     static void logDownload(QNetworkReply *reply, QString dest = QString());
@@ -217,7 +231,9 @@ private:
     static bool deserialFunc(ConfigParams *params, QTextStream &s);
     static bool defaultFunc(ConfigParams *params, QTextStream &s);
 
+#ifndef BUILD_CLI
     static QMap<QString,QColor> mAppColors;
+#endif
     static bool isDark;
 };
 

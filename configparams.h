@@ -87,7 +87,9 @@ public:
     void confirmWrite();
     void setParamOrder(const QStringList &order);
 
+#ifndef BUILD_CLI
     QWidget *getEditor(const QString &name, QWidget *parent = nullptr);
+#endif
 
     void getParamSerial(VByteArray &vb, const QString &name);
     void setParamSerial(VByteArray &vb, const QString &name, QObject *src = nullptr);

@@ -19,12 +19,14 @@
 
 #include "configparams.h"
 #include <QDebug>
+#ifndef BUILD_CLI
 #include "widgets/parameditdouble.h"
 #include "widgets/parameditint.h"
 #include "widgets/parameditstring.h"
 #include "widgets/parameditenum.h"
 #include "widgets/parameditbool.h"
 #include "widgets/parameditbitfield.h"
+#endif
 #include <QFile>
 #include <QFileInfo>
 #include <QBuffer>
@@ -697,6 +699,7 @@ void ConfigParams::setParamOrder(const QStringList &order)
     mParamList = order;
 }
 
+#ifndef BUILD_CLI
 QWidget *ConfigParams::getEditor(const QString &name, QWidget *parent)
 {
     QWidget *retVal = 0;
@@ -765,6 +768,7 @@ QWidget *ConfigParams::getEditor(const QString &name, QWidget *parent)
 
     return retVal;
 }
+#endif
 
 void ConfigParams::getParamSerial(VByteArray &vb, const QString &name)
 {

@@ -20,7 +20,6 @@
 #ifndef CONFIGPARAM_H
 #define CONFIGPARAM_H
 
-#include <QImage>
 #include <QObject>
 #include "datatypes.h"
 

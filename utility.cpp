@@ -25,20 +25,25 @@
 #include <cmath>
 #include <QScrollBar>
 #include <QtMath>
+#ifndef BUILD_CLI
 #include <QProgressDialog>
+#include <QMessageBox>
+#include <QFileDialog>
+#endif
 #include <QEventLoop>
 #include <QNetworkAccessManager>
 #include <QUrl>
 #include <QNetworkRequest>
 #include <QDebug>
 #include <QNetworkReply>
-#include <QMessageBox>
 #include <QFile>
-#include <QFileDialog>
 #include <QFileInfo>
 #include <QtGlobal>
 #include <QNetworkInterface>
 #include <QDirIterator>
+#include <QResource>
+#include <QStandardPaths>
+#ifndef BUILD_CLI
 #include <QPixmapCache>
 #include <QPainter>
 #include <QAbstractSpinBox>
@@ -51,6 +56,7 @@
 #include <QMenu>
 #include <QClipboard>
 #include <QApplication>
+#endif
 
 #include "maddy/parser.h"
 #include "heatshrink/heatshrinkif.h"
@@ -66,6 +72,7 @@
 #include <QJniEnvironment>
 #endif
 
+#ifndef BUILD_CLI
 namespace {
 // A dot at the newest point of each line of a plot
 class EndDots : public QCPLayerable
@@ -187,6 +194,7 @@ QMap<QString, QColor> Utility::mAppColors = {
     {"plot_graph10", QColor(219,98,139)},
     {"plot_graph11", QColor(250,250,200)},
 };
+#endif
 
 bool Utility::isDark = false;
 
@@ -255,6 +263,7 @@ float Utility::throttle_curve(float val, float curve_acc, float curve_brake, int
     return ret;
 }
 
+#ifndef BUILD_CLI
 bool Utility::autoconnectBlockingWithProgress(VescInterface *vesc, QWidget *parent)
 {
     if (!vesc) {
@@ -276,6 +285,7 @@ bool Utility::autoconnectBlockingWithProgress(VescInterface *vesc, QWidget *pare
 
     return res;
 }
+#endif
 
 void Utility::checkVersion(VescInterface *vesc)
 {
@@ -2472,6 +2482,7 @@ bool Utility::defaultFunc(ConfigParams *params, QTextStream &s) {
     return ok;
 }
 
+#ifndef BUILD_CLI
 void Utility::setAppQColor(QString colorName, QColor color)
 {
     if(mAppColors.contains(colorName)) {
@@ -2480,7 +2491,9 @@ void Utility::setAppQColor(QString colorName, QColor color)
         mAppColors.insert(colorName , color);
     }
 }
+#endif
 
+#ifndef BUILD_CLI
 QColor Utility::getAppQColor(QString colorName)
 {
     if(mAppColors.contains(colorName)) {
@@ -2490,13 +2503,17 @@ QColor Utility::getAppQColor(QString colorName)
         return Qt::red;
     }
 }
+#endif
 
+#ifndef BUILD_CLI
 QString Utility::getAppHexColor(QString colorName)
 {
     QColor c = getAppQColor(colorName);
     return c.name(c.alpha() < 255 ? QColor::HexArgb : QColor::HexRgb);
 }
+#endif
 
+#ifndef BUILD_CLI
 void Utility::setPlotColors(QCustomPlot* plot)
 {
     QColor text = getAppQColor("mutedText");
@@ -2971,7 +2988,9 @@ void Utility::drawSectionHeader(QPainter *painter, const QRect &rect, const QStr
     painter->drawLine(lineX, lineY, rect.right(), lineY);
     painter->restore();
 }
+#endif
 
+#ifndef BUILD_CLI
 void Utility::plotSavePdf(QCustomPlot *plot, int width, int height, QString title)
 {
     QString fileName = QFileDialog::getSaveFileName(plot,
@@ -3003,7 +3022,9 @@ void Utility::plotSavePdf(QCustomPlot *plot, int width, int height, QString titl
         }
     }
 }
+#endif
 
+#ifndef BUILD_CLI
 void Utility::plotSavePng(QCustomPlot *plot, int width, int height, QString title)
 {
     QString fileName = QFileDialog::getSaveFileName(plot,
@@ -3035,6 +3056,7 @@ void Utility::plotSavePng(QCustomPlot *plot, int width, int height, QString titl
         }
     }
 }
+#endif
 
 QString Utility::waitForLine(QTcpSocket *socket, int timeoutMs)
 {
@@ -3074,6 +3096,7 @@ QString Utility::waitForLine(QTcpSocket *socket, int timeoutMs)
     return res;
 }
 
+#ifndef BUILD_CLI
 // Small accent dot that marks pages and tabs with unwritten changes
 QPixmap Utility::getChangedDot()
 {
@@ -3086,7 +3109,9 @@ QPixmap Utility::getChangedDot()
     p.drawEllipse(QPointF(6, 6), 3.5, 3.5);
     return pm;
 }
+#endif
 
+#ifndef BUILD_CLI
 QPixmap Utility::getIcon(QString path)
 {
     while (path.startsWith("/")) {
@@ -3104,6 +3129,7 @@ QPixmap Utility::getIcon(QString path)
 
     return pm;
 }
+#endif
 
 bool Utility::downloadUrlEventloop(QString path, QString dest)
 {
@@ -3455,6 +3481,22 @@ bool Utility::isDarkMode()
     return isDark;
 }
 
+#ifdef BUILD_CLI
+QString Utility::getAppHexColor(QString colorName)
+{
+    if (colorName == "lightText") {
+        return "#dcdcdc";
+    }
+    if (colorName == "lightBackground") {
+        return "#484848";
+    }
+    if (colorName == "normalBackground") {
+        return "#303030";
+    }
+    return "#808080";
+}
+#endif
+
 QString Utility::getThemePath()
 {
     if (isDark) {
@@ -3464,6 +3506,7 @@ QString Utility::getThemePath()
     }
 }
 
+#ifndef BUILD_CLI
 // Qt decodes PNG icons at their logical size (icon.width, sourceSize) and then stretches them on high DPI screens. Only
 // SVGs and image providers get the screen scale, so the PNGs from :/res/ are routed through a provider.
 class ResImageProvider : public QQuickImageProvider
@@ -3487,6 +3530,51 @@ public:
     }
 };
 
+QVariantMap Utility::getSafeAreaMargins(QQuickWindow *window)
+{
+    QMargins margins;
+    QPlatformWindow *platformWindow = dynamic_cast<QPlatformWindow *>(window->handle());
+    if (platformWindow) {
+        margins = platformWindow->safeAreaMargins();
+    }
+
+    QVariantMap map;
+#ifdef Q_OS_ANDROID
+    int top = QAndroidJniObject::callStaticMethod<jint>("com/vedder/vesc/Utils",
+                                                        "topBarHeight",
+                                                        "(Landroid/content/Context;)I",
+                                                        QtAndroid::androidActivity().object());
+    int bottom = QAndroidJniObject::callStaticMethod<jint>("com/vedder/vesc/Utils",
+                                                           "bottomBarHeight",
+                                                           "(Landroid/content/Context;)I",
+                                                           QtAndroid::androidActivity().object());
+    int right = QAndroidJniObject::callStaticMethod<jint>("com/vedder/vesc/Utils",
+                                                          "rightBarHeight",
+                                                          "(Landroid/content/Context;)I",
+                                                          QtAndroid::androidActivity().object());
+    int left = QAndroidJniObject::callStaticMethod<jint>("com/vedder/vesc/Utils",
+                                                         "leftBarHeight",
+                                                         "(Landroid/content/Context;)I",
+                                                         QtAndroid::androidActivity().object());
+
+    qreal pixelRatio = window->devicePixelRatio();
+    if (pixelRatio < 0.01) {
+        pixelRatio = 1.0;
+    }
+
+    map["top"] = top > 0 ? int(qreal(top) / pixelRatio) : margins.top();
+    map["bottom"] = bottom > 0 ? int(qreal(bottom) / pixelRatio) : margins.bottom();
+    map["right"] = right > 0 ? int(qreal(right) / pixelRatio) : margins.right();
+    map["left"] = left > 0 ? int(qreal(left) / pixelRatio) : margins.left();
+#else
+    map["top"] = margins.top();
+    map["bottom"] = margins.bottom();
+    map["right"] = margins.right();
+    map["left"] = margins.left();
+#endif
+    return map;
+}
+
 class ResUrlInterceptor : public QQmlAbstractUrlInterceptor
 {
 public:
@@ -3507,3 +3595,4 @@ void Utility::sharpenQmlImages(QQmlEngine *engine)
     engine->addImageProvider("res", new ResImageProvider);
     engine->addUrlInterceptor(&interceptor);
 }
+#endif

@@ -320,7 +320,7 @@ void PageVescPackage::on_writeButton_clicked()
     }
 
     if (mLoader.shouldShowPackage(pkg)) {
-        mLoader.installVescPackage(pkg);
+        mLoader.installVescPackageChecked(pkg);
     } else {
         QMessageBox::StandardButton reply =
             QMessageBox::warning(this,
@@ -330,7 +330,7 @@ void PageVescPackage::on_writeButton_clicked()
                                  QMessageBox::Yes | QMessageBox::Cancel);
 
         if (reply == QMessageBox::Yes) {
-            mLoader.installVescPackage(pkg);
+            mLoader.installVescPackageChecked(pkg, true);
         }
     }
 
@@ -421,16 +421,14 @@ void PageVescPackage::on_uninstallButton_clicked()
     dialog.setWindowModality(Qt::WindowModal);
     dialog.show();
 
-    bool ok = mLoader.qmlErase(16);
-    ok = mLoader.lispErase(16) && ok;
-
-    Utility::sleepWithEventLoop(500);
-    mVesc->reloadFirmware();
-
-    if (ok) {
+    if (mLoader.uninstallVescPackage()) {
         mVesc->emitMessageDialog(tr("Uninstall Package"),
                                  tr("Uninstallation Done!"),
                                  true);
+    } else {
+        mVesc->emitMessageDialog(tr("Uninstall Package"),
+                                 tr("Uninstallation failed."),
+                                 false);
     }
 }
 
@@ -468,7 +466,7 @@ void PageVescPackage::on_installButton_clicked()
                                  }
                              });
 
-        bool res = mLoader.installVescPackage(mCurrentPkg);
+        bool res = mLoader.installVescPackageChecked(mCurrentPkg);
 
         disconnect(conn1);
         disconnect(conn2);
