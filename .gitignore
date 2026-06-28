@@ -54,3 +54,10 @@ res/firmwares/*/
 
 # Nix output
 /result
+
+# --xmlConfToCode output (generated beside the input XML)
+res/config/**/conf_default.h
+res/config/**/confparser.c
+res/config/**/confparser.h
+res/config/**/confxml.c
+res/config/**/confxml.h

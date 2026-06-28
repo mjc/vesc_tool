@@ -312,6 +312,11 @@ static QString findExecutable(const QStringList &candidates)
     return {};
 }
 
+static bool caseNeedsPrepare(const QString &name)
+{
+    return name.startsWith("build-") || name.startsWith("pack-") || name == "xml-conf-to-code";
+}
+
 static int runFlamegraph(const CliBench::Options &opt, const CaseDef &c, const QString &binary)
 {
     const QString perf = findExecutable({"perf", "/run/current-system/sw/bin/perf"});
@@ -362,6 +367,59 @@ static int runFlamegraph(const CliBench::Options &opt, const CaseDef &c, const Q
     return 0;
 }
 
+static int runHeaptrack(const CliBench::Options &opt, const CaseDef &c, const QString &binary)
+{
+    const QString heaptrack = findExecutable({"heaptrack"});
+    const QString heaptrackPrint = findExecutable({"heaptrack_print"});
+
+    if (heaptrack.isEmpty() || heaptrackPrint.isEmpty()) {
+        qCritical() << "need heaptrack and heaptrack_print in PATH";
+        qCritical() << "NixOS: nix shell nixpkgs#heaptrack";
+        return 1;
+    }
+
+    QDir().mkpath(opt.heapOutDir);
+    const QString dataBase = QDir(opt.heapOutDir).filePath(c.name);
+    const QString dataPath = dataBase + ".zst";
+    const QString reportPath = QDir(opt.heapOutDir).filePath(c.name + ".txt");
+
+    {
+        QStringList heapArgs = {"--record-only", "-o", dataBase, binary};
+        heapArgs.append(c.args);
+
+        QProcess record;
+        record.setProgram(heaptrack);
+        record.setArguments(heapArgs);
+        record.setStandardOutputFile(QProcess::nullDevice());
+        qInfo() << "heaptrack" << c.name;
+        record.start();
+        if (!record.waitForFinished(120000) || record.exitCode() != 0) {
+            qCritical() << "heaptrack failed for" << c.name;
+            return 1;
+        }
+    }
+
+    if (!QFile::exists(dataPath)) {
+        qCritical() << "heaptrack data missing:" << dataPath;
+        return 1;
+    }
+
+    QProcess print;
+    print.setProgram(heaptrackPrint);
+    print.setArguments({"-f", dataPath});
+    print.setStandardOutputFile(reportPath);
+    print.setStandardErrorFile(QProcess::nullDevice());
+    qInfo() << "heaptrack_print" << c.name;
+    print.start();
+    if (!print.waitForFinished(120000) || print.exitCode() != 0) {
+        qCritical() << "heaptrack_print failed for" << c.name;
+        return 1;
+    }
+
+    qInfo() << "wrote" << dataPath << "and" << reportPath;
+    return 0;
+}
+
 } // namespace
 
 int CliBench::run(const Options &opt)
@@ -380,17 +438,25 @@ int CliBench::run(const Options &opt)
         return 0;
     }
 
-    if (!prepareRuntimeFixtures(binary)) {
+    if (!opt.flameCase.isEmpty() || !opt.heapCase.isEmpty()) {
+        const QString profileName = !opt.flameCase.isEmpty() ? opt.flameCase : opt.heapCase;
+        for (const auto &c : cases) {
+            if (c.name != profileName) {
+                continue;
+            }
+            if (caseNeedsPrepare(c.name) && !prepareRuntimeFixtures(binary)) {
+                return 1;
+            }
+            if (!opt.flameCase.isEmpty()) {
+                return runFlamegraph(opt, c, binary);
+            }
+            return runHeaptrack(opt, c, binary);
+        }
+        qCritical() << "unknown bench case for profiling:" << profileName;
         return 1;
     }
 
-    if (!opt.flameCase.isEmpty()) {
-        for (const auto &c : cases) {
-            if (c.name == opt.flameCase) {
-                return runFlamegraph(opt, c, binary);
-            }
-        }
-        qCritical() << "unknown bench case for flamegraph:" << opt.flameCase;
+    if (!prepareRuntimeFixtures(binary)) {
         return 1;
     }
 

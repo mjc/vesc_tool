@@ -329,6 +329,8 @@ static void showHelp()
     qDebug() << "--benchFlame [case] : perf + inferno flamegraph for one case";
     qDebug() << "--benchFlameOut [dir] : Flamegraph output directory (default cli/bench/flamegraphs)";
     qDebug() << "--benchFlameFreq [hz] : perf sample frequency (default 997)";
+    qDebug() << "--benchHeap [case] : heaptrack + heaptrack_print text report for one case";
+    qDebug() << "--benchHeapOut [dir] : Heaptrack output directory (default cli/bench/heaptracks)";
 #endif
 }
 
@@ -1225,6 +1227,28 @@ int main(int argc, char *argv[])
                 return 1;
             }
         }
+
+        if (str == "--benchHeap") {
+            if ((i + 1) < args.size()) {
+                i++;
+                benchOpt.heapCase = args.at(i);
+                found = true;
+            } else {
+                qCritical() << "No benchmark case specified for heaptrack";
+                return 1;
+            }
+        }
+
+        if (str == "--benchHeapOut") {
+            if ((i + 1) < args.size()) {
+                i++;
+                benchOpt.heapOutDir = args.at(i);
+                found = true;
+            } else {
+                qCritical() << "No heaptrack output directory specified";
+                return 1;
+            }
+        }
 #endif
 
         if (!found) {
@@ -1240,7 +1264,8 @@ int main(int argc, char *argv[])
     }
 
 #ifdef BUILD_CLI
-    if (benchAll || benchList || !benchOpt.flameCase.isEmpty() || !benchOpt.cases.isEmpty()) {
+    if (benchAll || benchList || !benchOpt.flameCase.isEmpty() || !benchOpt.heapCase.isEmpty()
+            || !benchOpt.cases.isEmpty()) {
         QCoreApplication appBench(argc, argv);
         if (benchList) {
             benchOpt.listOnly = true;

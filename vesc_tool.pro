@@ -62,7 +62,7 @@ QMAKE_CXXFLAGS += -Wno-deprecated
 #CONFIG += build_cli
 #
 # Benchmark offline CLI (requires build_cli):
-#   make bench | make bench-list | make bench-flame
+#   make bench | make bench-list | make bench-flame | make bench-heap
 
 # Exclude built-in firmwares
 CONFIG += exclude_fw

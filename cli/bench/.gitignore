@@ -1,4 +1,5 @@
 /.bench/
 /flamegraphs/
+/heaptracks/
 /fixtures/*.vescpkg
 /fixtures/generic.bin

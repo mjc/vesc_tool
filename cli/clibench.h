@@ -21,6 +21,8 @@ public:
         QString flameCase;
         QString flameOutDir = "cli/bench/flamegraphs";
         int flameFreq = 997;
+        QString heapCase;
+        QString heapOutDir = "cli/bench/heaptracks";
     };
 
     static int run(const Options &opt);

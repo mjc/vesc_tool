@@ -96,3 +96,8 @@ bench_flame.target = bench-flame
 bench_flame.commands = $$shell_quote($$OUT_PWD/$$TARGET) --benchFlame qml-compat-offscreen
 bench_flame.depends = first
 QMAKE_EXTRA_TARGETS += bench_flame
+
+bench_heap.target = bench-heap
+bench_heap.commands = $$shell_quote($$OUT_PWD/$$TARGET) --benchHeap build-pkg-from-desc
+bench_heap.depends = first
+QMAKE_EXTRA_TARGETS += bench_heap
