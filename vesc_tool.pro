@@ -63,6 +63,10 @@ QMAKE_CXXFLAGS += -Wno-deprecated
 #
 # Benchmark offline CLI (requires build_cli):
 #   make bench | make bench-list | make bench-flame | make bench-heap
+#
+# Profile full GUI session (default GUI build, Linux + heaptrack in PATH):
+#   make heap-gui       # text report after quit
+#   make heap-gui-view  # heaptrack_gui after quit
 
 # Exclude built-in firmwares
 CONFIG += exclude_fw
@@ -340,6 +344,30 @@ build_original {
 } else {
     RESOURCES += res_neutral.qrc
     DEFINES += VER_NEUTRAL
+}
+
+linux {
+    HEAP_GUI_DIR = $$shell_path($$PWD/cli/bench/heaptracks)
+    HEAP_GUI_ZST = $$HEAP_GUI_DIR/gui-session.zst
+    HEAP_GUI_TXT = $$HEAP_GUI_DIR/gui-session.txt
+    GUI_BIN = $$shell_quote($$OUT_PWD/$$TARGET)
+
+    heap_gui.target = heap-gui
+    heap_gui.commands = mkdir -p $$HEAP_GUI_DIR && \
+        echo "heaptrack: run $$GUI_BIN until you quit — then text report is written" && \
+        heaptrack --record-only -o $$HEAP_GUI_DIR/gui-session $$GUI_BIN && \
+        heaptrack_print -f $$HEAP_GUI_ZST > $$HEAP_GUI_TXT && \
+        echo "wrote $$HEAP_GUI_ZST and $$HEAP_GUI_TXT"
+    heap_gui.depends = first
+    QMAKE_EXTRA_TARGETS += heap_gui
+
+    heap_gui_view.target = heap-gui-view
+    heap_gui_view.commands = mkdir -p $$HEAP_GUI_DIR && \
+        echo "heaptrack: run $$GUI_BIN until you quit — then heaptrack_gui opens" && \
+        heaptrack --record-only -o $$HEAP_GUI_DIR/gui-session $$GUI_BIN && \
+        heaptrack_gui $$HEAP_GUI_ZST
+    heap_gui_view.depends = first
+    QMAKE_EXTRA_TARGETS += heap_gui_view
 }
 } # build_cli else
 
