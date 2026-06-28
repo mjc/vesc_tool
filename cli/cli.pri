@@ -22,6 +22,7 @@ CONFIG -= app_bundle
 
 SOURCES += \
     cli/climain.cpp \
+    cli/clibench.cpp \
     bleuartdummy.cpp \
     codeloader.cpp \
     packet.cpp \
@@ -37,6 +38,7 @@ SOURCES += \
     hexfile.cpp
 
 HEADERS += \
+    cli/clibench.h \
     bleuartdummy.h \
     codeloader.h \
     packet.h \
@@ -78,3 +80,19 @@ build_original {
 } else {
     DEFINES += VER_NEUTRAL
 }
+
+# Offline CLI benchmarks (from build dir: make bench / make bench-flame)
+bench.target = bench
+bench.commands = $$shell_quote($$OUT_PWD/$$TARGET) --bench
+bench.depends = first
+QMAKE_EXTRA_TARGETS += bench
+
+bench_list.target = bench-list
+bench_list.commands = $$shell_quote($$OUT_PWD/$$TARGET) --benchList
+bench_list.depends = first
+QMAKE_EXTRA_TARGETS += bench_list
+
+bench_flame.target = bench-flame
+bench_flame.commands = $$shell_quote($$OUT_PWD/$$TARGET) --benchFlame qml-compat-offscreen
+bench_flame.depends = first
+QMAKE_EXTRA_TARGETS += bench_flame

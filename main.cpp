@@ -31,6 +31,9 @@
 #include "pages/pagemotorcomparison.h"
 #endif
 #include "codeloader.h"
+#ifdef BUILD_CLI
+#include "cli/clibench.h"
+#endif
 #include "configparam.h"
 #include "utility.h"
 #include "heatshrink/heatshrinkif.h"
@@ -315,6 +318,18 @@ static void showHelp()
     qDebug() << "--testFindPackageByName [name:expectFound] : Test findPackageByName against the package archive.";
     qDebug() << "--testFindPackageByName [mock:name1:...:lookup:expectFound] : Test findPackageByName with mock data.";
     qDebug() << "--testFindPackageByName [compat:rxHw:expectFound] : Test QML isCompatible in the CLI (offscreen Quick).";
+#ifdef BUILD_CLI
+    qDebug() << "--bench : Run offline CLI microbenchmarks (re-invokes this binary per sample)";
+    qDebug() << "--benchList : List offline benchmark cases";
+    qDebug() << "--benchCase [name] : Benchmark only named case(s); repeatable";
+    qDebug() << "--benchWarmup [n] : Warmup iterations (default 3)";
+    qDebug() << "--benchSamples [n] : Timed samples per case (default 20)";
+    qDebug() << "--benchJson : Print benchmark results as JSON";
+    qDebug() << "--benchWithArchive : Include cases that need a downloaded package archive";
+    qDebug() << "--benchFlame [case] : perf + inferno flamegraph for one case";
+    qDebug() << "--benchFlameOut [dir] : Flamegraph output directory (default cli/bench/flamegraphs)";
+    qDebug() << "--benchFlameFreq [hz] : perf sample frequency (default 997)";
+#endif
 }
 
 #ifdef Q_OS_LINUX
@@ -663,6 +678,11 @@ int main(int argc, char *argv[])
     bool uninstallPackage = false;
     bool forcePackageInstall = false;
     QStringList findPackageByNameTests;
+#ifdef BUILD_CLI
+    bool benchAll = false;
+    bool benchList = false;
+    CliBench::Options benchOpt;
+#endif
 
     // Arguments can be hard-coded in a build like this:
 //    qmlWindowSize = QSize(400, 800);
@@ -1119,6 +1139,94 @@ int main(int argc, char *argv[])
             }
         }
 
+#ifdef BUILD_CLI
+        if (str == "--bench") {
+            benchAll = true;
+            found = true;
+        }
+
+        if (str == "--benchList") {
+            benchList = true;
+            found = true;
+        }
+
+        if (str == "--benchCase") {
+            if ((i + 1) < args.size()) {
+                i++;
+                benchOpt.cases.append(args.at(i));
+                found = true;
+            } else {
+                qCritical() << "No benchmark case specified";
+                return 1;
+            }
+        }
+
+        if (str == "--benchWarmup") {
+            if ((i + 1) < args.size()) {
+                i++;
+                benchOpt.warmup = args.at(i).toInt();
+                found = true;
+            } else {
+                qCritical() << "No warmup count specified";
+                return 1;
+            }
+        }
+
+        if (str == "--benchSamples") {
+            if ((i + 1) < args.size()) {
+                i++;
+                benchOpt.samples = args.at(i).toInt();
+                found = true;
+            } else {
+                qCritical() << "No sample count specified";
+                return 1;
+            }
+        }
+
+        if (str == "--benchJson") {
+            benchOpt.json = true;
+            found = true;
+        }
+
+        if (str == "--benchWithArchive") {
+            benchOpt.withArchive = true;
+            found = true;
+        }
+
+        if (str == "--benchFlame") {
+            if ((i + 1) < args.size()) {
+                i++;
+                benchOpt.flameCase = args.at(i);
+                found = true;
+            } else {
+                qCritical() << "No benchmark case specified for flamegraph";
+                return 1;
+            }
+        }
+
+        if (str == "--benchFlameOut") {
+            if ((i + 1) < args.size()) {
+                i++;
+                benchOpt.flameOutDir = args.at(i);
+                found = true;
+            } else {
+                qCritical() << "No flamegraph output directory specified";
+                return 1;
+            }
+        }
+
+        if (str == "--benchFlameFreq") {
+            if ((i + 1) < args.size()) {
+                i++;
+                benchOpt.flameFreq = args.at(i).toInt();
+                found = true;
+            } else {
+                qCritical() << "No perf frequency specified";
+                return 1;
+            }
+        }
+#endif
+
         if (!found) {
             if (dash) {
                 qCritical() << "At least one of the flags is invalid:" << str;
@@ -1130,6 +1238,16 @@ int main(int argc, char *argv[])
             return 1;
         }
     }
+
+#ifdef BUILD_CLI
+    if (benchAll || benchList || !benchOpt.flameCase.isEmpty() || !benchOpt.cases.isEmpty()) {
+        QCoreApplication appBench(argc, argv);
+        if (benchList) {
+            benchOpt.listOnly = true;
+        }
+        return CliBench::run(benchOpt);
+    }
+#endif
 
     if (downloadPackageArchive) {
         QCoreApplication appTmp(argc, argv);

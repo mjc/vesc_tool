@@ -58,8 +58,11 @@ QMAKE_CXXFLAGS += -Wno-deprecated
 # Build mobile GUI
 #CONFIG += build_mobile
 
-# Build headless CLI binary (no Qt Widgets/Quick)
+# Headless CLI binary (no Qt Widgets/Quick)
 #CONFIG += build_cli
+#
+# Benchmark offline CLI (requires build_cli):
+#   make bench | make bench-list | make bench-flame
 
 # Exclude built-in firmwares
 CONFIG += exclude_fw
