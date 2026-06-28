@@ -1,0 +1,4 @@
+/.bench/
+/flamegraphs/
+/fixtures/*.vescpkg
+/fixtures/generic.bin
