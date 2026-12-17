@@ -31,8 +31,9 @@ private struct RideSnapshot: Decodable {
             distanceIncomplete: distanceIncomplete,
             batteryLevel: batteryLevel, estimatedRangeMeters: estimatedRangeMeters,
             connected: connected, fresh: fresh, useImperial: useImperial, logging: logging)
+        let moving = (abs(speedMps) * (useImperial ? 2.2369362921 : 3.6)).rounded() > 0
         // The system marks the view stale even if the phone stops executing.
-        let expiry = connected && fresh ? sampledDate.addingTimeInterval(5) : Date()
+        let expiry = connected && fresh ? sampledDate.addingTimeInterval(moving ? 6 : 30) : Date()
         return ActivityContent(state: state, staleDate: expiry)
     }
 }
