@@ -1130,7 +1130,7 @@ Rectangle {
     Timer {
         interval: 500
         repeat: true
-        running: updateData
+        running: Qt.application.state === Qt.ApplicationActive && updateData && visible
         onTriggered: history = history.concat([[hero.value, powerBar.value]]).slice(-240)
     }
 

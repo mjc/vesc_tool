@@ -110,7 +110,7 @@ Item {
     Timer {
         id: cntTimer
         interval: 100
-        running: true
+        running: pairOngoing && (pairCnt > 0 || visible)
         repeat: true
 
         onTriggered: {

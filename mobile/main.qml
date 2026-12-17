@@ -532,11 +532,13 @@ ApplicationWindow {
         Component.onCompleted: wheelPager.attach(mainSwipeView)
 
         Page {
+            id: connPage
             Loader {
                 anchors.fill: parent
                 asynchronous: true
                 visible: status == Loader.Ready
                 sourceComponent: StartPage {
+                    active: mainSwipeView.currentItem === connPage && !connScreen.opened
                     id: connBle
                     dialogParent: mainSwipeView
                     connected: appWindow.connected
@@ -810,11 +812,14 @@ ApplicationWindow {
         }
 
         Page {
+            id: lispPage
             Loader {
                 anchors.fill: parent
                 asynchronous: true
                 visible: status == Loader.Ready
                 sourceComponent: Lisp {
+                    active: mainSwipeView.currentItem === lispPage
+                    connected: appWindow.connected
                     anchors.fill: parent
                 }
             }
@@ -1263,7 +1268,7 @@ ApplicationWindow {
     Timer {
         id: uiTimer
         interval: 1000
-        running: true
+        running: Qt.application.state === Qt.ApplicationActive
         repeat: true
         onTriggered: {
             updateConnectionInfo()
@@ -1274,7 +1279,7 @@ ApplicationWindow {
     Timer {
         id: confTimer
         interval: 1000
-        running: true
+        running: Qt.application.state === Qt.ApplicationActive
         repeat: true
 
         // Null while waiting for a read, false if it could not be decoded.
@@ -1294,11 +1299,20 @@ ApplicationWindow {
         }
     }
 
+    Connections {
+        target: VescIf
+        function onRtLogOpenChanged(open) {
+            rtTimer.rtLogActive = open
+        }
+    }
+
     Timer {
         id: rtTimer
         interval: 50
-        running: true
+        running: Qt.application.state === Qt.ApplicationActive || rtLogActive
         repeat: true
+
+        property bool rtLogActive: VescIf.isRtLogOpen()
 
         onTriggered: {
             if (VescIf.isPortConnected()) {
@@ -1311,12 +1325,16 @@ ApplicationWindow {
                     mCommands.getValuesSetup()
                     mCommands.getImuData(0xFFFF)
 
-                    if (mainSwipeView.currentItem == rtDataPage && rtSwipeView.currentIndex === 3) {
-                        mCommands.getStats(0xFFFFFFFF)
-                    }
+                    // The timer keeps running while backgrounded for logging,
+                    // but the statistics and BMS pages are only for display.
+                    if (Qt.application.state === Qt.ApplicationActive) {
+                        if (mainSwipeView.currentItem == rtDataPage && rtSwipeView.currentIndex === 3) {
+                            mCommands.getStats(0xFFFFFFFF)
+                        }
 
-                    if (mainSwipeView.currentItem == bmsPage) {
-                        mCommands.bmsGetValues()
+                        if (mainSwipeView.currentItem == bmsPage) {
+                            mCommands.bmsGetValues()
+                        }
                     }
                 } else {
                     if (mainSwipeView.currentItem == rtDataPage && (rtSwipeView.currentIndex === 0 || trendPage.polling)) {
@@ -1350,6 +1368,8 @@ ApplicationWindow {
                         interval = 1000
                     }
                 }
+            } else {
+                interval = 1000
             }
         }
     }
@@ -1358,7 +1378,7 @@ ApplicationWindow {
     // RT data polling does not include them
     Timer {
         interval: 1000
-        running: true
+        running: Qt.application.state === Qt.ApplicationActive
         repeat: true
 
         onTriggered: {
@@ -1383,7 +1403,7 @@ ApplicationWindow {
     Timer {
         id: bmsTimer
         interval: 1000
-        running: fwReadCorrectly
+        running: Qt.application.state === Qt.ApplicationActive && fwReadCorrectly
         repeat: true
         property int misses: 0
 
@@ -1392,7 +1412,7 @@ ApplicationWindow {
                 setBmsPageVisible(false)
             }
 
-            if (VescIf.getFwUploadProgress() < 0) {
+            if (mainSwipeView.currentItem !== bmsPage && VescIf.getFwUploadProgress() < 0) {
                 mCommands.bmsGetValues()
             }
         }
@@ -1634,6 +1654,10 @@ ApplicationWindow {
             } else {
                 connected = true
                 showQmlUiPending = !VescIf.isBleReconnecting()
+                rtTimer.interval = 50
+                if (rtTimer.running) {
+                    rtTimer.restart()
+                }
             }
 
             if (VescIf.useWakeLock()) {
@@ -1706,7 +1730,9 @@ ApplicationWindow {
                 }
 
                 if (VescIf.getFwSupportsConfiguration()) {
-                    confTimer.restart()
+                    if (Qt.application.state === Qt.ApplicationActive) {
+                        confTimer.restart()
+                    }
                     confTimer.mcConfRx = null
                     confTimer.appConfRx = null
 

@@ -855,7 +855,7 @@ Item {
 
     Timer {
         interval: 100
-        running: true
+        running: Qt.application.state === Qt.ApplicationActive && updater.visible
         repeat: true
 
         onTriggered: {
