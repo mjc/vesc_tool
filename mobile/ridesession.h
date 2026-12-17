@@ -78,6 +78,32 @@ signals:
     void logToggleRequested();
 
 private:
+    struct DisplayState {
+        qint64 speed = 0;
+        qint64 distance = 0;
+        int battery = -1;
+        qint64 range = -1;
+        bool distanceIncomplete = false;
+        bool connected = false;
+        bool fresh = false;
+        bool useImperial = false;
+        bool logging = false;
+
+        bool operator==(const DisplayState &o) const
+        {
+            return speed == o.speed && distance == o.distance &&
+                   battery == o.battery && range == o.range &&
+                   distanceIncomplete == o.distanceIncomplete &&
+                   connected == o.connected && fresh == o.fresh &&
+                   useImperial == o.useImperial && logging == o.logging;
+        }
+
+        bool operator!=(const DisplayState &o) const
+        {
+            return !(*this == o);
+        }
+    };
+
     void startOnConnect();
     void requestValues();
     void refresh(bool poll = false);
@@ -86,12 +112,13 @@ private:
     void finish(const QString &error = QString(), bool endNative = true);
     bool checkController();
     QByteArray payload() const;
+    DisplayState displayState() const;
 
     QPointer<VescInterface> mVesc;
     QElapsedTimer mClock;
     QTimer mTimer;
     QString mError, mControllerUuid, mPortName;
-    QByteArray mLastPayload;
+    DisplayState mLastState;
     bool mEnabled = false;
     bool mAutoStart = true;
     bool mEndedByUser = false;
@@ -101,11 +128,14 @@ private:
     bool mConnected = false;
     bool mHasBaseline = false;
     bool mDistanceIncomplete = false;
+    bool mPollPending = false;
+    bool mExternalSample = false;
     bool mSendCan = false;
     int mCanId = -1;
     int mElapsedAtEnd = 0;
     qint64 mStartedMs = 0;
     qint64 mSampledMs = 0;
+    qint64 mLastPublishedSampleMs = 0;
     double mSpeed = 0.0;
     double mDistance = 0.0;
     double mBattery = -1.0;
