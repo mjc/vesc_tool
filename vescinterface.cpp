@@ -1772,6 +1772,7 @@ bool VescInterface::openRtLogFile(QString outDirectory)
     mRtLogData.clear();
 
     if (res) {
+        emit rtLogOpenChanged(true);
 #ifdef HAS_POS
         if (mPosSource != nullptr) {
             mPosSource->deleteLater();
@@ -1810,6 +1811,7 @@ void VescInterface::closeRtLogFile()
 {
     if (mRtLogFile.isOpen()) {
         mRtLogFile.close();
+        emit rtLogOpenChanged(false);
     }
 
 #ifdef HAS_POS

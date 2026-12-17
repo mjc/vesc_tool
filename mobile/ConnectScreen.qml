@@ -739,6 +739,7 @@ Item {
 
     Connections {
         target: udpDiscovery
+        enabled: Qt.application.state === Qt.ApplicationActive && opened && rootItem.visible
 
         function onDataRx(data) {
             var tokens = Utility.arr2str(data).split("::")
@@ -781,7 +782,8 @@ Item {
     }
 
     Timer {
-        running: true
+        running: Qt.application.state === Qt.ApplicationActive && opened && rootItem.visible
+        triggeredOnStart: true
         repeat: true
         interval: 500
 

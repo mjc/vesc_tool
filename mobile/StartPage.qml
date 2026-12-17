@@ -31,6 +31,7 @@ import Vedder.vesc.utility 1.0
 
 Item {
     id: topItem
+    property bool active: true
     UiMetrics { id: metrics; item: topItem }
     property Item dialogParent: Overlay.overlay
     property bool connected: false
@@ -398,7 +399,8 @@ Item {
                     id: toolsTimer
                     interval: 100
                     repeat: true
-                    running: true
+                    triggeredOnStart: true
+                    running: Qt.application.state === Qt.ApplicationActive && topItem.active && topItem.visible
                     onTriggered: {
                         logSection.status = VescIf.isRtLogOpen() ? qsTr("On") : qsTr("Off")
                         tcpSection.status = !VescIf.tcpServerIsRunning() ? qsTr("Off") :
@@ -428,6 +430,7 @@ Item {
                 iconSource: "qrc" + Utility.getThemePath() + "icons/LAN-96.png"
 
                 TcpBox {
+                    active: topItem.active && tcpSection.open
                     Layout.fillWidth: true
                 }
             }
@@ -440,6 +443,7 @@ Item {
                 Layout.bottomMargin: isHorizontal ? 0 : 10
 
                 TcpHubBox {
+                    active: topItem.active && hubSection.open
                     Layout.fillWidth: true
                 }
             }
