@@ -739,6 +739,7 @@ Item {
 
     Connections {
         target: udpDiscovery
+        enabled: Qt.application.state === Qt.ApplicationActive && opened && rootItem.visible
 
         function onDataRx(data) {
             var tokens = Utility.arr2str(data).split("::")
@@ -781,21 +782,20 @@ Item {
     }
 
     Timer {
-        running: true
+        running: Qt.application.state === Qt.ApplicationActive && opened && rootItem.visible
+        triggeredOnStart: true
         repeat: true
         interval: 500
 
         onTriggered: {
+            var now = new Date().getTime()
             var removed = false
-            for (var i = 0; i < vescsUdp.length;i++) {
-                var age = new Date().getTime() - vescsUdp[i].updateTime
-                if (age > 5000) {
+            // Walk backwards so every expired entry is removed in one pass;
+            // splicing forwards shifts the remaining entries.
+            for (var i = vescsUdp.length - 1; i >= 0; i--) {
+                if (now - vescsUdp[i].updateTime > 5000) {
                     vescsUdp.splice(i, 1)
                     removed = true
-                    i--;
-                    if (i < 0) {
-                        break
-                    }
                 }
             }
 

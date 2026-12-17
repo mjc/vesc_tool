@@ -26,6 +26,8 @@ import Vedder.vesc.vescinterface 1.0
 import Vedder.vesc.utility 1.0
 
 Item {
+    id: tcpHubBox
+    property bool active: true
     property bool showControls: true
 
     function connectToHub() {
@@ -166,7 +168,8 @@ Item {
 
         Timer {
             repeat: true
-            running: true
+            triggeredOnStart: true
+            running: Qt.application.state === Qt.ApplicationActive && tcpHubBox.active && grid.visible
             interval: 500
 
             onTriggered: {

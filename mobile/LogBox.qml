@@ -44,12 +44,6 @@ Item {
         if (VescIf.isRtLogOpen()) {
             VescIf.closeRtLogFile()
             VescIf.emitStatusMessage("Log Saved", true)
-            Utility.stopGnssForegroundService()
-            logging = false
-
-            if (!VescIf.useWakeLock()) {
-                VescIf.setWakeLock(false)
-            }
         } else if (!VescIf.isPortConnected()) {
             if (showDialogs) {
                 VescIf.emitMessageDialog("Log Data",
@@ -72,6 +66,30 @@ Item {
             }
         } else {
             VescIf.emitStatusMessage("Logging Failed", false)
+        }
+    }
+
+    function syncLoggingState() {
+        logging = VescIf.isRtLogOpen()
+        var path = VescIf.rtLogFilePath()
+        logName = (path.startsWith("content:") ? decodeURIComponent(path) : path).split("/").pop()
+    }
+
+    Component.onCompleted: syncLoggingState()
+
+    Connections {
+        target: VescIf
+
+        function onRtLogOpenChanged(open) {
+            if (!open) {
+                Utility.stopGnssForegroundService()
+
+                if (!VescIf.useWakeLock()) {
+                    VescIf.setWakeLock(false)
+                }
+            }
+
+            syncLoggingState()
         }
     }
 
@@ -99,26 +117,6 @@ Item {
                 focusPolicy: Qt.NoFocus
 
                 onClicked: toggleLogging(true)
-
-                Timer {
-                    repeat: true
-                    running: true
-                    interval: 500
-
-                    onTriggered: {
-                        if (logging && !VescIf.isRtLogOpen()) {
-                            Utility.stopGnssForegroundService()
-
-                            if (!VescIf.useWakeLock()) {
-                                VescIf.setWakeLock(false)
-                            }
-                        }
-
-                        logging = VescIf.isRtLogOpen()
-                        var path = VescIf.rtLogFilePath()
-                        logName = (path.startsWith("content:") ? decodeURIComponent(path) : path).split("/").pop()
-                    }
-                }
             }
 
             Button {
