@@ -30,6 +30,10 @@ void BleUartDummy::startScan()
     emit bleError("Bluetooth is not supported in this build");
 }
 
+void BleUartDummy::stopScan()
+{
+}
+
 void BleUartDummy::emitScanDone()
 {
     emit scanDone(QVariantMap(), true);

@@ -30,11 +30,14 @@
 
 BleUart::BleUart(QObject *parent) : QObject(parent)
 {
+    mDeviceDiscoveryAgent = nullptr;
     mControl = nullptr;
     mService = nullptr;
     mUartServiceFound = false;
     mConnectDone = false;
     mConnectNoTimeout = false;
+    mUnintentionalDisconnectEmitted = false;
+    mScanPending = false;
     mScanFinished = true;
     mInitDone = false;
     mHighPriorityHolds = 0;
@@ -60,13 +63,18 @@ BleUart::~BleUart() {
 
 void BleUart::startScan()
 {
+    mScanPending = true;
 #if defined(Q_OS_MACOS) || defined(Q_OS_IOS)
     QBluetoothPermission bluetooth;
     if (qApp->checkPermission(bluetooth) != Qt::PermissionStatus::Granted) {
         qApp->requestPermission(bluetooth, this, [this](const QPermission &permission) {
+            if (!mScanPending) {
+                return;
+            }
             if (permission.status() == Qt::PermissionStatus::Granted) {
                 startScan();
             } else {
+                mScanPending = false;
                 mScanFinished = true;
                 emit scanDone(QVariantMap(), true);
                 emit bleError(tr("Bluetooth permission is required. "
@@ -81,9 +89,13 @@ void BleUart::startScan()
     location.setAccuracy(QLocationPermission::Precise);
     if (qApp->checkPermission(location) != Qt::PermissionStatus::Granted) {
         qApp->requestPermission(location, this, [this](const QPermission &permission) {
+            if (!mScanPending) {
+                return;
+            }
             if (permission.status() == Qt::PermissionStatus::Granted) {
                 startScan();
             } else {
+                mScanPending = false;
                 mScanFinished = true;
                 emit scanDone(QVariantMap(), true);
                 emit bleError(tr("BLE scan requires precise location permission. "
@@ -97,12 +109,40 @@ void BleUart::startScan()
 
     mDevs.clear();
     mRssi.clear();
+    mPreferredAddrs.clear();
+    {
+        QSettings set;
+        int size = set.beginReadArray("blePreferred");
+        for (int i = 0; i < size; ++i) {
+            set.setArrayIndex(i);
+            if (set.value("preferred").toBool()) {
+                mPreferredAddrs.insert(set.value("address").toString());
+            }
+        }
+        set.endArray();
+    }
+    mScanPending = false;
     mScanFinished = false;
     mDeviceDiscoveryAgent->start(QBluetoothDeviceDiscoveryAgent::LowEnergyMethod);
 }
 
+void BleUart::stopScan()
+{
+    bool wasPending = mScanPending;
+    mScanPending = false;
+    bool wasActive = mInitDone && mDeviceDiscoveryAgent && mDeviceDiscoveryAgent->isActive();
+    if (wasActive) {
+        mDeviceDiscoveryAgent->stop();
+    }
+    if (wasPending || wasActive) {
+        mScanFinished = true;
+        emit scanDone(mDevs, true);
+    }
+}
+
 void BleUart::startConnect(QString addr, int timeoutMs)
 {
+    stopScan();
 #if defined(Q_OS_MACOS) || defined(Q_OS_IOS)
     QBluetoothPermission bluetooth;
     if (qApp->checkPermission(bluetooth) != Qt::PermissionStatus::Granted) {
@@ -121,6 +161,7 @@ void BleUart::startConnect(QString addr, int timeoutMs)
 
     disconnectBle();
 
+    mUnintentionalDisconnectEmitted = false;
     mUartServiceFound = false;
     mConnectDone = false;
     mConnectNoTimeout = timeoutMs <= 0;
@@ -164,16 +205,26 @@ void BleUart::startConnect(QString addr, int timeoutMs)
 
 void BleUart::disconnectBle()
 {
-    init();
+    mConnectTimeoutTimer.stop();
+    mHighPriorityHolds = 0;
+    mHighPriorityRequested = false;
+    mConnectDone = false;
 
     if (mService) {
+        mService->disconnect(this);
         mService->deleteLater();
         mService = nullptr;
     }
 
     if (mControl) {
-        mControl->deleteLater();
+        QLowEnergyController *ctrl = mControl;
         mControl = nullptr;
+        ctrl->disconnect(this);
+        if (ctrl->state() != QLowEnergyController::UnconnectedState &&
+                ctrl->state() != QLowEnergyController::ClosingState) {
+            ctrl->disconnectFromDevice();
+        }
+        ctrl->deleteLater();
     }
 }
 
@@ -283,29 +334,14 @@ void BleUart::addDevice(const QBluetoothDeviceInfo &dev)
         QString addr = dev.address().toString();
 #endif
 
-        bool preferred = false;
-
-        {
-            QSettings set;
-            int size = set.beginReadArray("blePreferred");
-            for (int i = 0; i < size; ++i) {
-                set.setArrayIndex(i);
-                QString address = set.value("address").toString();
-                bool pref = set.value("preferred").toBool();
-
-                if (addr == address && pref) {
-                    preferred = true;
-                }
+        if (mPreferredAddrs.contains(addr) ||
+                dev.serviceUuids().contains(QBluetoothUuid(QUuid(mServiceUuid)))) {
+            mRssi.insert(addr, dev.rssi());
+            if (!mDevs.contains(addr) || mDevs.value(addr).toString() != dev.name()) {
+                mDevs.insert(addr, dev.name());
+                emit scanDone(mDevs, false);
             }
-            set.endArray();
         }
-
-        if(preferred || dev.serviceUuids().contains(QBluetoothUuid(QUuid("6e400001-b5a3-f393-e0a9-e50e24dcca9e")))) {
-            mDevs.insert(addr, dev.name());
-        }
-
-        mRssi.insert(addr, dev.rssi());
-        emit scanDone(mDevs, false);
     }
 }
 
@@ -365,7 +401,19 @@ void BleUart::serviceScanDone()
         mService->discoverDetails();
     } else {
         qWarning() << "BLE UART service not found";
+        bool retried = mConnectNoTimeout && !mConnectDone;
         disconnectBle();
+        if (!retried) {
+            emit bleError(tr("BLE UART service not found"));
+        }
+    }
+}
+
+void BleUart::emitUnintentionalDisconnectOnce()
+{
+    if (!mUnintentionalDisconnectEmitted) {
+        mUnintentionalDisconnectEmitted = true;
+        emit unintentionalDisconnect();
     }
 }
 
@@ -373,6 +421,7 @@ void BleUart::controllerError(QLowEnergyController::Error e)
 {
     qWarning() << "BLE error:" << e;
 
+    bool wasConnected = isConnected();
     // Connections without timeout are retried by the caller
     bool retried = mConnectNoTimeout && !mConnectDone;
 
@@ -391,7 +440,10 @@ void BleUart::controllerError(QLowEnergyController::Error e)
 #endif
 
     disconnectBle();
-    mConnectTimeoutTimer.stop();
+
+    if (wasConnected) {
+        emitUnintentionalDisconnectOnce();
+    }
 
     if (!retried) {
         emit bleError(tr("BLE error: ") + Utility::QEnumToQString(e) + str);
@@ -410,7 +462,14 @@ void BleUart::deviceConnected()
 
 void BleUart::deviceDisconnected()
 {
+    bool wasConnected = isConnected();
+    bool failedManualConnect = isConnecting() && !mConnectNoTimeout;
     disconnectBle();
+    if (wasConnected) {
+        emitUnintentionalDisconnectOnce();
+    } else if (failedManualConnect) {
+        emit bleError(tr("BLE device disconnected before connection completed"));
+    }
 }
 
 void BleUart::serviceStateChanged(QLowEnergyService::ServiceState s)
@@ -420,7 +479,7 @@ void BleUart::serviceStateChanged(QLowEnergyService::ServiceState s)
     case QLowEnergyService::InvalidService: {
         //this gets triggered when a connected device is shutoff or goes out of BLE range
         qDebug() << "device disconnected unintentionally";
-        emit unintentionalDisconnect();
+        emitUnintentionalDisconnectOnce();
         break;
     }
     case QLowEnergyService::RemoteServiceDiscovered: {
