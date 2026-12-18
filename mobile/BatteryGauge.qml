@@ -39,7 +39,7 @@ Item {
         property real m: u * 0.3
         anchors.fill: parent
         anchors.margins: -m
-        onVisibleChanged: requestPaint()
+        onVisibleChanged: if (visible) requestPaint()
         onPaint: {
             var ctx = getContext("2d")
             var x = battery.width / 2 - cellWidth / 2
@@ -64,9 +64,9 @@ Item {
         property int level: Math.round(Math.min(Math.max(value, 0), 100))
         property color c: nibColor
         anchors.fill: parent
-        onLevelChanged: requestPaint()
-        onCChanged: requestPaint()
-        onVisibleChanged: requestPaint()
+        onLevelChanged: if (visible) requestPaint()
+        onCChanged: if (visible) requestPaint()
+        onVisibleChanged: if (visible) requestPaint()
         onPaint: {
             var ctx = getContext("2d")
             var t = cellWidth * 0.6
