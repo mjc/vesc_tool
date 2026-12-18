@@ -14,7 +14,7 @@ index 7bd4f734eae9..75e3803f4b78 100644
 +        if (maximumFrameRate > 60
 +            && [[NSBundle.mainBundle objectForInfoDictionaryKey:@"CADisableMinimumFrameDurationOnPhone"] boolValue]) {
 +            m_displayLink.preferredFrameRateRange = CAFrameRateRangeMake(
-+                    qMin(80.0f, maximumFrameRate), maximumFrameRate, maximumFrameRate);
++                    30.0f, maximumFrameRate, maximumFrameRate);
 +        }
 +    }
      m_displayLink.paused = YES; // Enabled when clients call QWindow::requestUpdate()
