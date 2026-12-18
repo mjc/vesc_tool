@@ -640,6 +640,7 @@ VescInterface::~VescInterface()
 {
     storeSettings();
     closeRtLogFile();
+    stopBleReconnect();
 
     if (mWakeLockActive) {
         setWakeLock(false);
@@ -1776,6 +1777,10 @@ void VescInterface::closeRtLogFile()
         mPosSource->stopUpdates();
     }
 #endif
+
+    if (mWakeLockActive && !(mUseWakeLock && isPortConnected())) {
+        setWakeLock(false);
+    }
 }
 
 bool VescInterface::isRtLogOpen()
