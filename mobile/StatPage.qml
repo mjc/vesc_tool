@@ -30,6 +30,7 @@ Item {
     UiMetrics { id: metrics; item: page }
 
     property Commands mCommands: VescIf.commands()
+    property bool updateData: true
     // The two sections side by side where they fit, the tiles are too narrow to read otherwise
     property bool isHorizontal: width > height && width >= 600
     // Smaller tiles in three columns where the page is short, like in the narrow panel of the desktop welcome page
@@ -137,6 +138,7 @@ Item {
 
     Connections {
         target: mCommands
+        enabled: page.updateData && page.visible
 
         function onValuesSetupReceived(values, mask) {
             if ((mask & 0x7E00) === 0) {
