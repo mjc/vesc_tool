@@ -1791,7 +1791,8 @@ bool VescInterface::openRtLogFile(QString outDirectory)
             QLocationPermission location;
             location.setAccuracy(QLocationPermission::Precise);
             qApp->requestPermission(location, mPosSource, [this](const QPermission &permission) {
-                if (permission.status() == Qt::PermissionStatus::Granted) {
+                if (mPosSource && mRtLogFile.isOpen() &&
+                        permission.status() == Qt::PermissionStatus::Granted) {
                     mPosSource->startUpdates();
                 }
             });
@@ -1815,6 +1816,8 @@ void VescInterface::closeRtLogFile()
 #ifdef HAS_POS
     if (mPosSource) {
         mPosSource->stopUpdates();
+        mPosSource->deleteLater();
+        mPosSource = nullptr;
     }
 #endif
 }
