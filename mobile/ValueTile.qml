@@ -35,7 +35,6 @@ Rectangle {
     implicitWidth: 150
     implicitHeight: 54
     radius: 12
-    clip: true
     color: Utility.getAppHexColor("cardBackground")
     border.color: Utility.getAppHexColor("raisedBackground")
 
@@ -62,7 +61,7 @@ Rectangle {
             Text {
                 id: valueText
                 // Shrinks instead of pushing the unit out of the tile
-                width: Math.min(implicitWidth, titleText.width - unitText.width - parent.spacing)
+                width: Math.min(implicitWidth, Math.max(0, titleText.width - unitText.width - parent.spacing))
                 fontSizeMode: Text.HorizontalFit
                 minimumPointSize: 9
                 elide: Text.ElideRight
@@ -73,6 +72,8 @@ Rectangle {
 
             Text {
                 id: unitText
+                width: Math.min(implicitWidth, Math.max(0, titleText.width))
+                elide: Text.ElideRight
                 anchors.baseline: valueText.baseline
                 color: Utility.getAppHexColor("normalText")
                 font.pointSize: 10
@@ -84,7 +85,7 @@ Rectangle {
         x: 6
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 4
-        width: (parent.width - 12) * Math.min(Math.max(level, 0), 1)
+        width: Math.max(0, parent.width - 12) * Math.min(Math.max(level, 0), 1)
         height: 3
         radius: 1.5
         visible: level >= 0
