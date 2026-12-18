@@ -367,7 +367,7 @@ Item {
             Utility.keepScreenOn(VescIf.keepScreenOn())
 
             if (VescIf.useWakeLock()) {
-                VescIf.setWakeLock(VescIf.isPortConnected())
+                VescIf.setWakeLock(VescIf.isPortConnected() || VescIf.isRtLogOpen())
             }
 
             if (Utility.isDarkMode() !== mLastDarkMode) {

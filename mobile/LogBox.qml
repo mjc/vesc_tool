@@ -47,7 +47,7 @@ Item {
             Utility.stopGnssForegroundService()
             logging = false
 
-            if (!VescIf.useWakeLock()) {
+            if (!(VescIf.useWakeLock() && VescIf.isPortConnected())) {
                 VescIf.setWakeLock(false)
             }
         } else if (!VescIf.isPortConnected()) {
@@ -109,7 +109,7 @@ Item {
                         if (logging && !VescIf.isRtLogOpen()) {
                             Utility.stopGnssForegroundService()
 
-                            if (!VescIf.useWakeLock()) {
+                            if (!(VescIf.useWakeLock() && VescIf.isPortConnected())) {
                                 VescIf.setWakeLock(false)
                             }
                         }
