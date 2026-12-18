@@ -306,6 +306,7 @@ public:
     Q_INVOKABLE bool cacheAppConf();
 
 signals:
+    void rtLogOpenChanged(bool open);
     void statusMessage(const QString &msg, bool isGood);
     void messageDialog(const QString &title, const QString &msg, bool isGood, bool richText);
     void fwUpdateAvailable(const QString &title, const QString &msg);
