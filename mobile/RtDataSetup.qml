@@ -21,7 +21,6 @@ import QtQuick 2.5
 import QtQml 2.7
 import QtQuick.Controls 2.10
 import QtQuick.Layouts 1.3
-import Qt5Compat.GraphicalEffects
 import QtQuick.Controls.Material 2.2
 
 import Vedder.vesc.vescinterface 1.0
@@ -203,13 +202,6 @@ Item {
                     property color orangeColor: {orangeColor = Utility.getAppHexColor("warning")}
                     property color redColor: {redColor = Utility.getAppHexColor("danger")}
                     nibColor: value > 50 ? greenColor : value > 20 ? orangeColor : redColor
-                    Behavior on nibColor {
-                        ColorAnimation {
-                            duration: 1000;
-                            easing.type: Easing.InOutSine
-                            easing.overshoot: 3
-                        }
-                    }
                 }
             }
 
@@ -291,13 +283,6 @@ Item {
                 property color orangeColor: {orangeColor = Utility.getAppHexColor("warning")}
                 property color redColor: {redColor = Utility.getAppHexColor("danger")}
                 nibColor: value > throttleStartValue ? redColor : (value > 40 ? orangeColor: blueColor)
-                Behavior on nibColor {
-                    ColorAnimation {
-                        duration: 1000;
-                        easing.type: Easing.InOutSine
-                        easing.overshoot: 3
-                    }
-                }
                 unitText: "°C"
                 typeText: "TEMP\nESC"
                 minAngle: -195
@@ -321,13 +306,6 @@ Item {
                     property color orangeColor: {orangeColor = Utility.getAppHexColor("warning")}
                     property color redColor: {redColor = Utility.getAppHexColor("danger")}
                     nibColor: value > throttleStartValue ? redColor : (value > 40 ? orangeColor: blueColor)
-                    Behavior on nibColor {
-                        ColorAnimation {
-                            duration: 1000;
-                            easing.type: Easing.InOutSine
-                            easing.overshoot: 3
-                        }
-                    }
                     CustomGauge {
                         id: efficiencyGauge
                         width: gaugeSize2*1.05
@@ -367,12 +345,6 @@ Item {
                                 anchors.centerIn: parent
                                 anchors.margins: 10
                                 font.family:  "Roboto"
-                            }
-                        }
-                        Behavior on nibColor {
-                            ColorAnimation {
-                                duration: 100;
-                                easing.type: Easing.InOutSine
                             }
                         }
                     }
@@ -458,13 +430,6 @@ Item {
                     anchors.margins: 10
                     font.family:  "Exan"
                 }
-                Glow{
-                    anchors.fill: rideTime
-                    radius: 4
-                    samples: 9
-                    color: "#55ffffff"
-                    source: rideTime
-                }
                 Text{
                     id: odometer
                     color: {color = Utility.getAppHexColor("lightText")}
@@ -477,13 +442,6 @@ Item {
                     anchors.margins: 10
                     font.family:  "Exan"
                 }
-                Glow{
-                    anchors.fill: odometer
-                    radius: 4
-                    samples: 9
-                    color: "#55ffffff"
-                    source: odometer
-                }
                 Text{
                     id: trip
                     color: {color = Utility.getAppHexColor("lightText")}
@@ -495,13 +453,6 @@ Item {
                     anchors.centerIn: parent
                     anchors.margins: 10
                     font.family:  "Exan"
-                }
-                Glow{
-                    anchors.fill: trip
-                    radius: 4
-                    samples: 9
-                    color: "#55ffffff"
-                    source: trip
                 }
             }
         }
