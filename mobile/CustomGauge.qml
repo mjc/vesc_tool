@@ -111,9 +111,9 @@ Item {
             property string range: minAngle + " " + maxAngle
             anchors.fill: parent
             anchors.margins: -m
-            onRangeChanged: requestPaint()
+            onRangeChanged: if (visible) requestPaint()
             // Canvas does not repaint on resizes while hidden, such as in a page that is still loading
-            onVisibleChanged: requestPaint()
+            onVisibleChanged: if (visible) requestPaint()
             onPaint: {
                 var ctx = getContext("2d")
                 var R = outerRadius
@@ -320,8 +320,8 @@ Item {
             Canvas {
                 property color glow: traceColor
                 anchors.fill:parent
-                onGlowChanged: requestPaint()
-                onVisibleChanged: requestPaint()
+                onGlowChanged: if (visible) requestPaint()
+                onVisibleChanged: if (visible) requestPaint()
                 onPaint:{
                     var ctx = getContext("2d")
                     var R = outerRadius
@@ -369,7 +369,7 @@ Item {
             z: 3
             visible: Utility.isDarkMode()
             anchors.fill: parent
-            onVisibleChanged: requestPaint()
+            onVisibleChanged: if (visible) requestPaint()
             onPaint: {
                 var ctx = getContext("2d")
                 var R = outerRadius
