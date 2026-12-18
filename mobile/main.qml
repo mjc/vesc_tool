@@ -1642,7 +1642,7 @@ ApplicationWindow {
             }
 
             if (VescIf.useWakeLock()) {
-                VescIf.setWakeLock(VescIf.isPortConnected())
+                VescIf.setWakeLock(VescIf.isPortConnected() || VescIf.isRtLogOpen())
             }
             if(!VescIf.isBleReconnecting()) {
                 connScreen.opened = VescIf.isPortConnected() ? false : true
