@@ -27,10 +27,13 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSettings>
+#include <QtMath>
 #include <cmath>
 
 namespace {
 const qint64 FreshnessMs = 5000;
+const qint64 PublishHeartbeatMs = 20000;
+const qint64 MovingPublishHeartbeatMs = 4000;
 const int DisconnectGraceMs = 15000;
 
 double epochSeconds()
@@ -172,6 +175,7 @@ void RideSession::canMotorFound(int canId)
 
 void RideSession::requestValues()
 {
+    mPollPending = true;
     if (mCanMotor >= 0) {
         mVesc->canTmpOverride(true, mCanMotor);
         mVesc->commands()->getValuesSetup();
@@ -223,16 +227,19 @@ bool RideSession::start()
     mCanId = mVesc->commands()->getCanSendId();
     mActive = mConnected = true;
     mHasBaseline = mDistanceIncomplete = false;
+    mPollPending = mExternalSample = false;
     mSpeed = mDistance = mSampledAt = 0.0;
     mBattery = mRange = -1.0;
     mStartedMs = mClock.elapsed();
+    mSampledMs = 0;
+    mLastPublishedSampleMs = 0;
     mStartedAt = epochSeconds();
     const QByteArray json = payload();
     if (!vesc_live_activity_start(json.constData())) {
         finish(QString::fromUtf8(vesc_live_activity_last_error()), false);
         return false;
     }
-    mLastPayload = json;
+    mLastState = displayState();
     mTimer.start();
     // Keep sampling independently of the selected QML page or logging state.
     requestValues();
@@ -256,6 +263,7 @@ void RideSession::finish(const QString &error, bool endNative)
             vesc_live_activity_end();
         }
     }
+    mPollPending = mExternalSample = false;
     mError = error;
     emit changed();
 }
@@ -303,6 +311,11 @@ void RideSession::receiveValues(const SETUP_VALUES &v, unsigned int mask)
     mSampledMs = now;
     mLastTrip = v.tachometer_abs;
     mConnected = mHasBaseline = true;
+    if (mPollPending) {
+        mPollPending = false;
+    } else {
+        mExternalSample = true;
+    }
     // The timer coalesces dashboard/logging samples to at most one update per second.
 }
 
@@ -323,12 +336,17 @@ void RideSession::refresh(bool poll)
     if (!mConnected) {
         mDistanceIncomplete = mDistanceIncomplete || mHasBaseline;
         mHasBaseline = false;
+        mPollPending = mExternalSample = false;
     } else if (mVesc->fwRx()) {
         if (!checkController()) {
             return;
         }
         if (poll) {
-            requestValues();
+            if (mExternalSample) {
+                mExternalSample = false;
+            } else {
+                requestValues();
+            }
         }
     }
     publish();
@@ -348,13 +366,55 @@ QByteArray RideSession::payload() const
     return QJsonDocument(object).toJson(QJsonDocument::Compact);
 }
 
+RideSession::DisplayState RideSession::displayState() const
+{
+    const bool imperial = useImperial();
+    const double speedFactor = imperial ? 2.2369362921 : 3.6;
+    const double distDivisor = imperial ? 1609.344 : 1000.0;
+    const double convertedDistance = mDistance / distDivisor;
+    const double rangeMeters = estimatedRangeMeters();
+
+    DisplayState state;
+    state.speed = qRound64(mSpeed * speedFactor);
+#ifdef Q_OS_ANDROID
+    // RideService.java formats distance as %.2f and range as %.1f.
+    state.distance = qRound64(convertedDistance * 100.0);
+    state.range = rangeMeters >= 0.0 ? qRound64((rangeMeters / distDivisor) * 10.0) : -1;
+#else
+    // RideActivityWidget.swift floors incomplete distance to 0.1 and formats range < 10 as %.1f, >= 10 as %.0f.
+    state.distance = mDistanceIncomplete
+        ? static_cast<qint64>(std::floor(convertedDistance * 10.0))
+        : qRound64(convertedDistance * 10.0);
+    if (rangeMeters >= 0.0) {
+        const double convertedRange = rangeMeters / distDivisor;
+        // Offset >= 10 values so "10.0" (< 10) and "10" (>= 10) remain distinct.
+        state.range = convertedRange < 10.0
+            ? qRound64(convertedRange * 10.0)
+            : 1000 + qRound64(convertedRange);
+    }
+#endif
+    state.distanceIncomplete = mDistanceIncomplete;
+    state.battery = (mBattery >= 0.0 && mBattery <= 1.0) ? qRound(mBattery * 100.0) : -1;
+    state.connected = mConnected;
+    state.fresh = fresh();
+    state.useImperial = imperial;
+    state.logging = mVesc && mVesc->isRtLogOpen();
+    return state;
+}
+
 void RideSession::publish()
 {
     if (mActive) {
-        const QByteArray json = payload();
-        if (json != mLastPayload) {
+        const DisplayState state = displayState();
+        const qint64 now = mClock.elapsed();
+        const qint64 heartbeatMs = (state.fresh && state.speed > 0) ? MovingPublishHeartbeatMs : PublishHeartbeatMs;
+        const bool heartbeatDue = mSampledMs > mLastPublishedSampleMs &&
+                now - mLastPublishedSampleMs >= heartbeatMs;
+        if (state != mLastState || heartbeatDue) {
+            const QByteArray json = payload();
             vesc_live_activity_update(json.constData());
-            mLastPayload = json;
+            mLastState = state;
+            mLastPublishedSampleMs = mSampledMs;
         }
     }
 }
