@@ -409,6 +409,7 @@ Item {
 
     Connections {
         target: mCommands
+        enabled: dialog.visible
 
         function onValuesImuReceived(values) {
             imuReplies++
