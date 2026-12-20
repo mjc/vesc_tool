@@ -115,7 +115,7 @@ Item {
     Timer {
         id: rtTimer
         interval: 50
-        running: true
+        running: Qt.application.state === Qt.ApplicationActive && root.visible
         repeat: true
 
         onTriggered: {

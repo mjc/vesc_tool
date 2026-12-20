@@ -14,6 +14,8 @@ import Vedder.vesc.logwriter 1.0
 
 Item {
     id: lispPageItem
+    property bool active: true
+    property bool connected: false
     UiMetrics { id: metrics; item: lispPageItem }
 
     property var dialogParent: Overlay.overlay
@@ -258,11 +260,10 @@ Item {
         id: statsPollTimer
         interval: Math.max(50, Math.round(1000 / Math.max(1, statsPollHz)))
         repeat: true
-        running: true
+        running: Qt.application.state === Qt.ApplicationActive &&
+                 active && connected && lispPageItem.visible && statsTabItem.visible && pollStatsBox.checked
         onTriggered: {
-            if (VescIf.isPortConnected() &&
-                    pollStatsBox.checked &&
-                    statsTabItem.visible) {
+            if (connected && pollStatsBox.checked) {
                 mCommands.lispGetStats(true)
             }
         }

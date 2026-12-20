@@ -25,6 +25,8 @@ import Vedder.vesc.vescinterface 1.0
 import Vedder.vesc.utility 1.0
 
 Item {
+    id: tcpBox
+    property bool active: true
     implicitHeight: grid.implicitHeight
 
     GridLayout {
@@ -74,7 +76,8 @@ Item {
 
         Timer {
             repeat: true
-            running: true
+            triggeredOnStart: true
+            running: Qt.application.state === Qt.ApplicationActive && tcpBox.active && grid.visible
             interval: 500
 
             onTriggered: {
