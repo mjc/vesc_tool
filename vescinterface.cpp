@@ -263,14 +263,15 @@ VescInterface::VescInterface(QObject *parent) : QObject(parent)
         mPacket->sendPacket(packet);
     });
     connect(mPacket, &Packet::packetReceived, [this](QByteArray &packet) {
-        mTcpServer->packet()->sendPacket(packet);
+        if (mTcpServer->isClientConnected()) {
+            mTcpServer->packet()->sendPacket(packet);
+        }
     });
 
     mBroadcastSocket = new QUdpSocket(this);
 
     mTimerBroadcast = new QTimer(this);
     mTimerBroadcast->setInterval(1000);
-    mTimerBroadcast->start();
     connect(mTimerBroadcast, &QTimer::timeout, [this]() {
         if (mTcpServer->isServerRunning() && isPortConnected()) {
             QVariantList addresses = Utility::getNetworkAddresses();
@@ -288,7 +289,6 @@ VescInterface::VescInterface(QObject *parent) : QObject(parent)
 
     mTimerConfigUpdate = new QTimer(this);
     mTimerConfigUpdate->setInterval(1000);
-    mTimerConfigUpdate->start();
     connect(mTimerConfigUpdate, &QTimer::timeout, [this]() {
         if (isPortConnected()) {
             for (int i = 0;i < mCustomConfigs.size();i++) {
@@ -298,6 +298,13 @@ VescInterface::VescInterface(QObject *parent) : QObject(parent)
             }
         }
     });
+    connect(this, &VescInterface::portConnectedChanged, this, [this]() {
+        if (isPortConnected()) {
+            mTimerConfigUpdate->start();
+        } else {
+            mTimerConfigUpdate->stop();
+        }
+    });
 
     mUdpServer = new UdpServerSimple(this);
     mUdpServer->setUsePacket(true);
@@ -305,7 +312,9 @@ VescInterface::VescInterface(QObject *parent) : QObject(parent)
         mPacket->sendPacket(packet);
     });
     connect(mPacket, &Packet::packetReceived, [this](QByteArray &packet) {
-        mUdpServer->packet()->sendPacket(packet);
+        if (mUdpServer->isClientConnected()) {
+            mUdpServer->packet()->sendPacket(packet);
+        }
     });
 
     {
@@ -3009,6 +3018,9 @@ void VescInterface::canTmpOverrideEnd()
 bool VescInterface::tcpServerStart(int port)
 {
     bool res = mTcpServer->startServer(port);
+    if (res) {
+        mTimerBroadcast->start();
+    }
 
     if (!res) {
         emitMessageDialog("Start TCP Server",
@@ -3021,6 +3033,7 @@ bool VescInterface::tcpServerStart(int port)
 
 void VescInterface::tcpServerStop()
 {
+    mTimerBroadcast->stop();
     mTcpServer->stopServer();
 }
 
@@ -3041,6 +3054,7 @@ QString VescInterface::tcpServerClientIp()
 
 bool VescInterface::tcpServerConnectToHub(QString server, int port, QString id, QString pass)
 {
+    mTimerBroadcast->stop();
     bool res = mTcpServer->connectToHub(server, port, id, pass);
 
     if (res) {
