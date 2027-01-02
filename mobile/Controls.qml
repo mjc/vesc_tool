@@ -323,7 +323,7 @@ Item {
     Timer {
         id: aliveTimer
         interval: 200
-        running: true
+        running: dialog.visible
         repeat: true
         onTriggered: {
             if (VescIf.isPortConnected() && dialog.visible) {
