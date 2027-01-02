@@ -30,7 +30,9 @@ public:
     explicit BleUartDummy(QObject *parent = nullptr);
 
     Q_INVOKABLE void startScan();
+    Q_INVOKABLE void stopScan();
     Q_INVOKABLE void emitScanDone();
+    Q_INVOKABLE bool isConnecting() { return false; }
     Q_INVOKABLE int getRssi(QString addr) {(void)addr; return 0;}
 
 signals:

@@ -55,8 +55,16 @@ Item {
         if (opened) {
             animationDuration = 500
             y = 0
+            resumeBleScanIfReady()
         } else {
+            mBle.stopScan()
             y = Qt.binding(function() {return parent.height})
+        }
+    }
+
+    onReconnectLeftChanged: {
+        if (reconnectLeft === 0) {
+            Qt.callLater(resumeBleScanIfReady)
         }
     }
 
@@ -92,6 +100,17 @@ Item {
             mBle.startScan()
         } else {
             bleScanStart.open()
+        }
+    }
+
+    function resumeBleScanIfReady() {
+        if (!embedded && visible && opened && !scanning &&
+                Qt.application.state === Qt.ApplicationActive &&
+                Utility.hasLocationPermission() &&
+                !mBle.isConnecting() &&
+                !VescIf.isPortConnected() &&
+                !VescIf.isBleReconnecting()) {
+            startBleScan()
         }
     }
 
@@ -770,6 +789,14 @@ Item {
         target: Qt.application
 
         function onStateChanged() {
+            if (!embedded) {
+                if (Qt.application.state !== Qt.ApplicationActive) {
+                    mBle.stopScan()
+                } else {
+                    resumeBleScanIfReady()
+                }
+            }
+
             if (Qt.platform.os === "ios") {
                 if (Qt.application.state === Qt.ApplicationActive) {
                     udpDiscovery.startServerBroadcast(65109)
