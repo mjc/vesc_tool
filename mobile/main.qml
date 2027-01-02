@@ -532,11 +532,13 @@ ApplicationWindow {
         Component.onCompleted: wheelPager.attach(mainSwipeView)
 
         Page {
+            id: connPage
             Loader {
                 anchors.fill: parent
                 asynchronous: true
                 visible: status == Loader.Ready
                 sourceComponent: StartPage {
+                    active: mainSwipeView.currentItem === connPage
                     id: connBle
                     dialogParent: mainSwipeView
                     connected: appWindow.connected
@@ -741,6 +743,7 @@ ApplicationWindow {
                         sourceComponent: StatPage {
                             anchors.fill: parent
                             isHorizontal: mainIsHorizontal
+                            updateData: tabBar.currentIndex === (1 + indexOffset()) && rtSwipeView.currentIndex === 3
                         }
                     }
                 }

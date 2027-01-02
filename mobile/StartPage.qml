@@ -31,6 +31,7 @@ import Vedder.vesc.utility 1.0
 
 Item {
     id: topItem
+    property bool active: true
     UiMetrics { id: metrics; item: topItem }
     property Item dialogParent: Overlay.overlay
     property bool connected: false
@@ -87,6 +88,7 @@ Item {
 
                 DeviceCard {
                     id: deviceCard
+                    active: topItem.active
                     Layout.fillWidth: true
                     visible: topItem.connected
                     onDisconnectClicked: topItem.disconnectRequested()

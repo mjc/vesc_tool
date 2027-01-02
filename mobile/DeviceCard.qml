@@ -26,6 +26,7 @@ import "firmware"
 // Summary of the connected device for the start page
 Rectangle {
     id: card
+    property bool active: true
     property string connName: ""
     property string connLink: ""
     property string hwName: ""
@@ -66,11 +67,13 @@ Rectangle {
             Canvas {
                 id: ring
                 property real level: card.bms ? card.bms.soc : card.rtBattery
+                readonly property bool activePaint: card.active && visible
 
                 visible: card.hasMotorData || card.bms !== null
                 Layout.preferredWidth: 88
                 Layout.preferredHeight: 88
-                onLevelChanged: requestPaint()
+                onLevelChanged: if (activePaint) requestPaint()
+                onActivePaintChanged: if (activePaint) requestPaint()
 
                 onPaint: {
                     var ctx = getContext("2d")
@@ -200,19 +203,33 @@ Rectangle {
             visible: card.bms !== null
             spacing: 8
 
-            Repeater {
-                model: card.bms ? [[qsTr("Current"), card.bms.i_in_ic.toFixed(1), "A"],
-                                   [qsTr("Min-Max"), ((Math.max(...card.bms.v_cells) - Math.min(...card.bms.v_cells)) * 1000).toFixed(0), "mV"],
-                                   [qsTr("Cell Temp"), card.bms.temp_cells_highest.toFixed(0), "°C"]] : []
+            ValueTile {
+                Layout.fillWidth: true
+                color: Utility.getAppHexColor("darkBackground")
+                border.width: 0
+                title: qsTr("Current")
+                value: card.bms ? card.bms.i_in_ic.toFixed(1) : ""
+                unit: "A"
+            }
 
-                ValueTile {
-                    Layout.fillWidth: true
-                    color: Utility.getAppHexColor("darkBackground")
-                    border.width: 0
-                    title: modelData[0]
-                    value: modelData[1]
-                    unit: modelData[2]
-                }
+            ValueTile {
+                Layout.fillWidth: true
+                color: Utility.getAppHexColor("darkBackground")
+                border.width: 0
+                title: qsTr("Min-Max")
+                value: card.bms && card.bms.v_cells && card.bms.v_cells.length > 0 ?
+                           ((Math.max(...card.bms.v_cells) - Math.min(...card.bms.v_cells)) * 1000).toFixed(0) :
+                           "0"
+                unit: "mV"
+            }
+
+            ValueTile {
+                Layout.fillWidth: true
+                color: Utility.getAppHexColor("darkBackground")
+                border.width: 0
+                title: qsTr("Cell Temp")
+                value: card.bms ? card.bms.temp_cells_highest.toFixed(0) : ""
+                unit: "°C"
             }
         }
 
