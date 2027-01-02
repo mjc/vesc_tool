@@ -110,7 +110,5 @@
 	</array>
 	<key>UISupportsDocumentBrowser</key>
 	<true/>
-	<key>UIViewEdgeAntialiasing</key>
-	<true/>
 </dict>
 </plist>
